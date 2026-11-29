@@ -36,6 +36,12 @@ class Cuenta(Fechas):
     nombre = models.CharField(max_length=160, blank=True)
     correo = models.CharField(max_length=254, blank=True)
     autorizada_en = models.DateTimeField(null=True, blank=True)
+    # Control de acceso por dispositivo. «modo_acceso» vacío usa el modo general de Parametros;
+    # el administrador puede fijar otro modo solo para esta cuenta (por ejemplo, si detecta que se comparte).
+    modo_acceso = models.CharField(max_length=12, blank=True, default="")
+    dispositivo = models.CharField(max_length=64, blank=True)          # huella SHA-256 del navegador vinculado
+    dispositivo_nombre = models.CharField(max_length=120, blank=True)  # p. ej. «Chrome en Windows»
+    dispositivo_en = models.DateTimeField(null=True, blank=True)
 
     def cambiar_estado(self, estado):
         self.estado = estado
@@ -70,8 +76,11 @@ def ruta_pdf(instance, nombre):
 
 
 class Carpeta(Fechas):
+    COLORES = ["naranja", "rojo", "rosa", "morado", "azul", "verde", "gris"]
+
     nombre = models.CharField(max_length=120, unique=True)
     orden = models.PositiveIntegerField(default=0)
+    color = models.CharField(max_length=12, default="naranja")
 
     class Meta:
         ordering = ["orden", "nombre"]
@@ -86,6 +95,8 @@ class Documento(Fechas):
     paginas = models.PositiveIntegerField()
     version = models.PositiveIntegerField(default=1)
     carpeta = models.ForeignKey(Carpeta, on_delete=models.SET_NULL, null=True, blank=True)
+    # Portada de la versión vigente, generada en el navegador del administrador (data URL de una imagen pequeña).
+    miniatura = models.TextField(blank=True, default="")
 
 
 class DocumentoVersion(Fechas):
@@ -105,6 +116,10 @@ class DocumentoVersion(Fechas):
 class AsignacionDocumento(Fechas):
     cuenta = models.ForeignKey(Cuenta, on_delete=models.CASCADE)
     documento = models.ForeignKey(Documento, on_delete=models.CASCADE)
+    # Avance de lectura del estudiante en este documento.
+    abierto_en = models.DateTimeField(null=True, blank=True)
+    ultima_pagina = models.PositiveIntegerField(default=0)
+    terminado_en = models.DateTimeField(null=True, blank=True)  # se fija una sola vez, al llegar a la última página
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["cuenta", "documento"], name="asignacion_unica")]
@@ -139,9 +154,69 @@ class EventoAuditoria(Fechas):
 
 
 class Parametros(models.Model):
+    DISPOSITIVO, SESION, LIBRE = "dispositivo", "sesion", "libre"
+    MODOS = [DISPOSITIVO, SESION, LIBRE]
+
     ultimo_codigo = models.PositiveBigIntegerField(default=0)
     max_mb = models.PositiveIntegerField(default=20)
     retencion = models.PositiveIntegerField(default=30)
+    # «sesion» por defecto: se puede entrar desde cualquier equipo, pero cada inicio de sesión cierra el anterior.
+    modo_acceso = models.CharField(max_length=12, default=SESION)
+
+
+class AccesoDispositivo(models.Model):
+    """Navegadores desde los que entró cada cuenta. Sirve para la señal de posible cuenta compartida."""
+    cuenta = models.ForeignKey(Cuenta, on_delete=models.CASCADE, related_name="accesos")
+    huella = models.CharField(max_length=64)
+    nombre = models.CharField(max_length=120, blank=True)
+    primer_acceso = models.DateTimeField(auto_now_add=True)
+    ultimo_acceso = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["cuenta", "huella"], name="acceso_dispositivo_unico")]
+
+
+class Marcador(Fechas):
+    """Página marcada por el estudiante en una versión concreta del documento."""
+    IMPORTANTE, REPASAR, PREGUNTA = "importante", "repasar", "pregunta"
+    TIPOS = [IMPORTANTE, REPASAR, PREGUNTA]
+
+    cuenta = models.ForeignKey(Cuenta, on_delete=models.CASCADE)
+    documento = models.ForeignKey(Documento, on_delete=models.CASCADE)
+    version_documento = models.PositiveIntegerField()
+    pagina = models.PositiveIntegerField()
+    tipo = models.CharField(max_length=12, default=IMPORTANTE)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["cuenta", "documento", "version_documento", "pagina"],
+                                               name="marcador_unico")]
+
+
+class Repaso(Fechas):
+    """Estado de repaso espaciado de un resaltado o subrayado."""
+    destacado = models.OneToOneField(Destacado, on_delete=models.CASCADE, related_name="repaso")
+    intervalo = models.PositiveIntegerField(default=0)   # días hasta el próximo repaso
+    facilidad = models.FloatField(default=2.5)
+    repeticiones = models.PositiveIntegerField(default=0)
+    vence = models.DateField()
+
+
+class Aviso(Fechas):
+    INFO, IMPORTANTE = "info", "importante"
+    TIPOS = [INFO, IMPORTANTE]
+
+    texto = models.CharField(max_length=500)
+    tipo = models.CharField(max_length=12, default=INFO)
+    activo = models.BooleanField(default=True)
+
+
+class DiaEstudio(models.Model):
+    """Un registro por cuenta y día en que estudió: base de la racha."""
+    cuenta = models.ForeignKey(Cuenta, on_delete=models.CASCADE)
+    fecha = models.DateField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["cuenta", "fecha"], name="dia_estudio_unico")]
 
 
 

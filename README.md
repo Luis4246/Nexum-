@@ -54,6 +54,18 @@ Abre [la biblioteca local](http://localhost:5173). Vite envía las peticiones de
 
 Una cuenta puede estar **Activa**, **Pendiente**, **Suspendida** (bloqueo temporal) o **Deshabilitada** (cierre). Solo las cuentas activas pueden iniciar sesión, y el backend lo comprueba en cada petición. Ningún cambio de estado borra documentos asignados ni anotaciones, y todos son reversibles desde el detalle del cliente. Al suspender, deshabilitar o cambiar la contraseña se cierran las sesiones abiertas de ese cliente; un visor abierto lo detecta en un máximo de 15 segundos.
 
+## Modos de acceso
+
+En **Configuración** el administrador elige cómo pueden entrar los estudiantes:
+
+- **Una sesión a la vez** (por defecto): se puede entrar desde cualquier equipo, pero cada inicio de sesión cierra la sesión anterior. Compartir una cuenta se vuelve impráctico sin bloquear a nadie.
+- **Un dispositivo**: la cuenta queda vinculada al primer navegador con el que entra; otro navegador es rechazado hasta que el administrador use **Liberar dispositivo**.
+- **Libre**: sin restricción; solo se anota desde qué navegador entra cada estudiante.
+
+Cada cuenta puede tener además un modo propio que reemplaza al general, por ejemplo para aplicar «Un dispositivo» solo a una cuenta sospechosa. La ficha de cada estudiante indica cuántos navegadores distintos usó en los últimos 30 días y muestra una advertencia desde tres. Del navegador se guarda solo una huella SHA-256, nunca su identificador.
+
+La zona horaria por defecto es `America/Lima` (variable `DJANGO_TIME_ZONE`). Define cómo se muestran las fechas y cuándo termina el día para la racha de estudio y el repaso.
+
 ## Operación local
 
 Cinco intentos fallidos de inicio de sesión bloquean la cuenta durante 15 minutos. En **Configuración** se ajusta el tamaño máximo por PDF (20 MB por defecto) y se consulta el registro de actividad. Los PDF se guardan en `privado/` con nombres aleatorios y solo se entregan a través de la API a quien tiene el documento asignado.

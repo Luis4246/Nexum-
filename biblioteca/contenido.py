@@ -1,16 +1,18 @@
 from pathlib import Path
 
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from pypdf import PdfReader
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from .models import AsignacionDocumento, Carpeta, Cuenta, Destacado, Documento, DocumentoVersion, Parametros
-from .serializers import (Asignaciones, CarpetaSerializer, DocumentoEdicion, DocumentoSalida, Lote, Marca,
-                          VersionSalida, validar)
-from .services import cuenta_habilitada, registrar
+from .serializers import (Asignaciones, CarpetaSerializer, DocumentoEdicion, DocumentoSalida, Lectura, Lote, Marca,
+                          VersionSalida, validar, validar_miniatura)
+from .services import cuenta_habilitada, registrar, registrar_dia, vigentes
 
 
 def paginas_pdf(archivo, max_mb):
@@ -53,6 +55,8 @@ def guardar(request, reemplazo=None):
     titulo = request.data.get("titulo", "").strip()
     descripcion = request.data.get("descripcion", "")
     carpeta = None if reemplazo else carpeta_de(request.data.get("carpeta"))
+    # La miniatura se genera en el navegador; solo se acepta cuando se sube un único archivo.
+    miniatura = validar_miniatura(request.data.get("miniatura")) if len(archivos) == 1 else ""
     limite = Parametros.objects.get_or_create(pk=1)[0].max_mb
     paginas = [paginas_pdf(f, limite) for f in archivos]
     escritos, resultados = [], []
@@ -69,6 +73,7 @@ def guardar(request, reemplazo=None):
                 if len(doc.titulo) > 200:
                     raise ValidationError("El título supera los 200 caracteres.")
                 doc.original, doc.paginas = archivo.name, cantidad
+                doc.miniatura = miniatura  # una versión nueva reemplaza la portada (o la deja vacía)
                 doc.archivo.save(archivo.name, archivo, save=False)
                 escritos.append((doc.archivo.storage, doc.archivo.name))
                 doc.save()
@@ -89,8 +94,31 @@ def documentos(request):
     if request.method == "POST":
         return guardar(request)
     docs = documentos_qs().prefetch_related("asignaciondocumento_set").order_by("titulo")
-    return Response([{**DocumentoSalida(d).data, "cuentas": [a.cuenta_id for a in d.asignaciondocumento_set.all()]}
-                     for d in docs])
+    conteo = contar_anotaciones(Destacado.objects.all())
+    return Response([{**DocumentoSalida(d).data, "cuentas": [a.cuenta_id for a in d.asignaciondocumento_set.all()],
+                      "anotaciones": conteo.get(d.pk, 0)} for d in docs])
+
+
+def contar_anotaciones(qs):
+    """Anotaciones de la versión vigente, agrupadas por documento."""
+    return dict(vigentes(qs).values_list("documento").annotate(n=Count("pk")))
+
+
+def vista_previa(request, pk):
+    """El administrador abre cualquier versión de un documento (sin anotaciones de estudiantes)."""
+    doc = get_object_or_404(Documento, pk=pk)
+    version = get_object_or_404(DocumentoVersion, documento=doc, numero=version_pedida(request, doc))
+    response = FileResponse(version.archivo.open("rb"), content_type="application/pdf")
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@transaction.atomic
+def miniatura(request, pk):
+    doc = get_object_or_404(Documento, pk=pk)
+    doc.miniatura = validar_miniatura(request.data.get("imagen"))
+    doc.save(update_fields=["miniatura", "actualizado_en"])
+    return Response(status=204)
 
 
 def documento(request, pk):
@@ -191,8 +219,15 @@ def asignados(request):
 
 def biblioteca(request):
     cuenta, docs = asignados(request)
-    fechas = dict(AsignacionDocumento.objects.filter(cuenta=cuenta).values_list("documento_id", "creado_en"))
-    return Response([{**DocumentoSalida(d).data, "asignado_en": fechas.get(d.pk)} for d in docs.order_by("titulo")])
+    avance = {a.documento_id: a for a in AsignacionDocumento.objects.filter(cuenta=cuenta)}
+    conteo = contar_anotaciones(Destacado.objects.filter(cuenta=cuenta))
+    salida = []
+    for d in docs.order_by("titulo"):
+        a = avance[d.pk]
+        salida.append({**DocumentoSalida(d).data, "asignado_en": a.creado_en, "abierto_en": a.abierto_en,
+                       "ultima_pagina": min(a.ultima_pagina, d.paginas), "terminado_en": a.terminado_en,
+                       "anotaciones": conteo.get(d.pk, 0)})
+    return Response(salida)
 
 
 def version_pedida(request, doc):
@@ -206,10 +241,12 @@ def version_pedida(request, doc):
 
 @transaction.atomic
 def contenido(request, pk):
-    _, docs = asignados(request)
+    cuenta, docs = asignados(request)
     doc = get_object_or_404(docs, pk=pk)
     numero = version_pedida(request, doc)
     version = get_object_or_404(DocumentoVersion, documento=doc, numero=numero)
+    AsignacionDocumento.objects.filter(cuenta=cuenta, documento=doc).update(abierto_en=timezone.now())
+    registrar_dia(cuenta)
     registrar(request.user, "documento.abrir", documento=pk, version=numero)
     response = FileResponse(version.archivo.open("rb"), content_type="application/pdf")
     response["Cache-Control"] = "private, no-store"
@@ -273,7 +310,27 @@ def lote(request, pk):
         raise ValidationError("Las anotaciones de versiones anteriores solo se pueden consultar.")
     borrar.delete()
     creadas = [crear_marca(cuenta, doc, validar(Marca, item)) for item in datos["crear"]]
+    registrar_dia(cuenta)
     registrar(request.user, "anotaciones.guardar", documento=pk, version=doc.version,
               creadas=len(creadas), eliminadas=len(datos["eliminar"]))
     vigentes = qs.filter(version_documento=doc.version).order_by("pagina", "pk")
     return Response({"creadas": [m.pk for m in creadas], "anotaciones": Marca(vigentes, many=True).data})
+
+
+@transaction.atomic
+def lectura(request, pk):
+    """El visor informa la página que el estudiante está leyendo. Al llegar a la última se marca terminado."""
+    cuenta, docs = asignados(request)
+    doc = get_object_or_404(docs, pk=pk)
+    pagina = validar(Lectura, request.data)["pagina"]
+    if pagina > doc.paginas:
+        raise ValidationError("Página fuera del documento.")
+    asignacion = AsignacionDocumento.objects.select_for_update().get(cuenta=cuenta, documento=doc)
+    asignacion.ultima_pagina = pagina
+    primera_vez = pagina == doc.paginas and asignacion.terminado_en is None
+    if primera_vez:
+        asignacion.terminado_en = timezone.now()
+        registrar(request.user, "documento.terminar", documento=pk)
+    asignacion.save(update_fields=["ultima_pagina", "terminado_en", "actualizado_en"])
+    registrar_dia(cuenta)
+    return Response({"terminado": asignacion.terminado_en is not None, "primera_vez": primera_vez})

@@ -12,8 +12,8 @@ from django.utils import timezone
 from pypdf import PdfWriter
 from rest_framework.test import APIClient, APITestCase
 
-from biblioteca.models import (Arrendatario, Cuenta, Destacado, Documento, DocumentoVersion,
-                               EventoAuditoria, Parametros, Renta, Usuario)
+from biblioteca.models import (AccesoDispositivo, Arrendatario, Cuenta, Destacado, DiaEstudio, Documento,
+                               DocumentoVersion, EventoAuditoria, Parametros, Renta, Usuario)
 
 
 def pdf_bytes(paginas=1):
@@ -45,8 +45,8 @@ class FlujoLocal(APITestCase):
         self.assertEqual(respuesta.status_code, status, getattr(respuesta, "data", respuesta))
         return respuesta.data
 
-    def login(self, client, codigo, clave):
-        tokens = self.post(client, "auth/login/", {"username":codigo,"password":clave}, 200)
+    def login(self, client, codigo, clave, **extra):
+        tokens = self.post(client, "auth/login/", {"username":codigo,"password":clave, **extra}, 200)
         client.credentials(HTTP_AUTHORIZATION="Bearer " + tokens["access"])
         return tokens
 
@@ -227,12 +227,13 @@ class FlujoLocal(APITestCase):
             Usuario.objects.create_user(username="segundo", es_admin=True)
 
     def test_usuarios_automaticos_individuales_y_en_lote(self):
-        self.post(self.client, "cuentas/", {"codigo":"cliente001"})
+        # Las cuentas automáticas se llaman estudianteNNN y la serie se salta los códigos ya usados.
+        self.post(self.client, "cuentas/", {"codigo":"estudiante001"})
         unica = self.post(self.client, "cuentas/", {})[0]
-        self.assertEqual(unica["codigo"], "cliente002")
+        self.assertEqual(unica["codigo"], "estudiante002")
         self.post(self.client, f"cuentas/{unica['id']}/eliminar/", {}, 200)
         lote = self.post(self.client, "cuentas/", {"cantidad":2})
-        self.assertEqual([c["codigo"] for c in lote], ["cliente003", "cliente004"])
+        self.assertEqual([c["codigo"] for c in lote], ["estudiante003", "estudiante004"])
 
     # ---------- Funcionalidades nuevas ----------
 
@@ -319,6 +320,191 @@ class FlujoLocal(APITestCase):
         for ruta in ("cuentas/", "documentos/", "carpetas/", "rentas/", "auditoria/"):
             self.assertEqual(ajeno.get("/api/" + ruta).status_code, 403, ruta)
 
+
+    # ---------- Etapa 3: acceso por dispositivo, estudio y herramientas del autor ----------
+
+    def pedir(self, client, metodo, ruta, datos=None, status=200):
+        respuesta = getattr(client, metodo)("/api/" + ruta, datos, format="json")
+        try:
+            self.assertEqual(respuesta.status_code, status, getattr(respuesta, "data", respuesta))
+            return getattr(respuesta, "data", None)
+        finally:
+            respuesta.close()  # en Windows un PDF abierto no se puede borrar al terminar la prueba
+
+    def entrar(self, client, dispositivo, status=200):
+        datos = {"username":self.cuenta["codigo"], "password":self.cuenta["clave"], "dispositivo_nombre":"Prueba"}
+        if dispositivo:
+            datos["dispositivo"] = dispositivo
+        respuesta = client.post("/api/auth/login/", datos, format="json")
+        self.assertEqual(respuesta.status_code, status, respuesta.data)
+        if status == 200:
+            client.credentials(HTTP_AUTHORIZATION="Bearer " + respuesta.data["access"])
+        return respuesta.data
+
+    def ficha(self):
+        return next(c for c in self.pedir(self.client, "get", "cuentas/") if c["id"] == self.cuenta["id"])
+
+    def test_modos_de_acceso_y_ultimo_acceso(self):
+        self.post(self.client, f"cuentas/{self.cuenta['id']}/autorizar/", {}, 200)
+        self.assertEqual(self.pedir(self.client, "get", "parametros/")["modo_acceso"], "sesion")
+        # «Una sesión a la vez»: entrar desde otro navegador cierra la sesión anterior, sin bloquear.
+        primero, segundo = APIClient(), APIClient()
+        self.entrar(primero, "navegador-aaaa")
+        self.entrar(segundo, "navegador-bbbb")
+        self.pedir(primero, "get", "biblioteca/", status=401)
+        self.pedir(segundo, "get", "biblioteca/")
+        # «Un dispositivo»: queda vinculado el primero; otro navegador es rechazado y no cuenta como acceso.
+        self.pedir(self.client, "put", "parametros/", {"max_mb":20, "retencion":30, "modo_acceso":"dispositivo"})
+        self.entrar(primero, "navegador-aaaa")
+        self.assertTrue(self.ficha()["vinculada"])
+        acceso = Usuario.objects.get(username=self.cuenta["codigo"]).last_login
+        rechazo = self.entrar(segundo, "navegador-bbbb", status=403)
+        self.assertEqual(rechazo["motivo"], "otro_dispositivo")
+        self.assertEqual(Usuario.objects.get(username=self.cuenta["codigo"]).last_login, acceso)
+        self.assertTrue(EventoAuditoria.objects.filter(accion="login.rechazado").exists())
+        self.entrar(segundo, None, status=400)
+        # Liberar el dispositivo cierra sus sesiones y permite vincular otro.
+        self.pedir(self.client, "post", f"cuentas/{self.cuenta['id']}/desvincular/")
+        self.pedir(primero, "get", "biblioteca/", status=401)
+        self.entrar(segundo, "navegador-bbbb")
+        self.assertEqual(Cuenta.objects.get(pk=self.cuenta["id"]).dispositivo != "", True)
+        # Modo propio de la cuenta: «libre» deja varias sesiones abiertas aunque el general sea «dispositivo».
+        self.pedir(self.client, "patch", f"cuentas/{self.cuenta['id']}/", {"modo_acceso":"libre"})
+        tercero = APIClient()
+        self.entrar(tercero, "navegador-cccc")
+        self.pedir(segundo, "get", "biblioteca/")
+        self.pedir(tercero, "get", "biblioteca/")
+        self.pedir(self.client, "patch", f"cuentas/{self.cuenta['id']}/", {"modo_acceso":"otro"}, status=400)
+        # El huella guardada nunca es el identificador original.
+        self.assertFalse(AccesoDispositivo.objects.filter(huella__contains="navegador").exists())
+
+    def test_senal_de_dispositivos(self):
+        self.post(self.client, f"cuentas/{self.cuenta['id']}/autorizar/", {}, 200)
+        for i in range(3):
+            self.entrar(APIClient(), f"navegador-{i:04}")
+        ficha = self.ficha()
+        self.assertEqual((ficha["dispositivos_30d"], ficha["alerta_dispositivos"]), (3, True))
+        self.assertEqual(self.pedir(self.client, "get", "resumen/")["alertas_dispositivos"], 1)
+        # Un navegador usado hace más de 30 días ya no cuenta.
+        AccesoDispositivo.objects.filter(huella=AccesoDispositivo.objects.first().huella).update(
+            ultimo_acceso=timezone.now() - timedelta(days=40))
+        ficha = self.ficha()
+        self.assertEqual((ficha["dispositivos_30d"], ficha["alerta_dispositivos"]), (2, False))
+
+    def test_marcadores_por_version(self):
+        self.habilitar()
+        doc = self.subir()
+        base = f"biblioteca/{doc['id']}/marcadores/"
+        self.pedir(self.lector, "put", base + "1/", {"tipo":"repasar"})
+        self.pedir(self.lector, "put", base + "1/", {"tipo":"otro"}, status=400)
+        self.pedir(self.lector, "put", base + "3/", {"tipo":"importante"}, status=400)
+        self.assertEqual(self.pedir(self.lector, "get", base), [{"pagina":1, "tipo":"repasar", "version_documento":1}])
+        # Con una versión nueva, el marcador queda en la versión 1 y la nueva empieza sin marcadores.
+        respuesta = self.client.put(f"/api/documentos/{doc['id']}/", {"archivos":SimpleUploadedFile("v2.pdf", pdf_bytes(2))},
+                                    format="multipart")
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.assertEqual(self.pedir(self.lector, "get", base), [])
+        self.assertEqual(self.pedir(self.lector, "get", base + "?version=1")[0]["version_documento"], 1)
+        self.pedir(self.lector, "put", base + "1/", {"tipo":"pregunta", "version_documento":1}, status=400)
+        self.pedir(self.lector, "put", base + "2/", {"tipo":"pregunta"})
+        self.pedir(self.lector, "delete", base + "2/", status=204)
+        self.assertEqual(len(self.pedir(self.lector, "get", base + "?version=1")), 1)
+        # El mapa del autor cuenta solo los marcadores de la versión vigente.
+        self.pedir(self.lector, "put", base + "2/", {"tipo":"importante"})
+        mapa = self.pedir(self.client, "get", f"documentos/{doc['id']}/mapa/")
+        self.assertEqual([p["marcadores"] for p in mapa["paginas"]], [0, 1])
+
+    def test_lectura_progreso_y_racha(self):
+        self.habilitar()
+        doc = self.subir()
+        self.pedir(self.lector, "get", f"biblioteca/{doc['id']}/contenido/")
+        fila = self.pedir(self.lector, "get", "biblioteca/")[0]
+        self.assertIsNotNone(fila["abierto_en"])
+        url = f"biblioteca/{doc['id']}/lectura/"
+        self.assertEqual(self.pedir(self.lector, "put", url, {"pagina":1}), {"terminado":False, "primera_vez":False})
+        self.assertEqual(self.pedir(self.lector, "put", url, {"pagina":2}), {"terminado":True, "primera_vez":True})
+        self.assertEqual(self.pedir(self.lector, "put", url, {"pagina":2}), {"terminado":True, "primera_vez":False})
+        self.pedir(self.lector, "put", url, {"pagina":3}, status=400)
+        progreso = self.pedir(self.lector, "get", "biblioteca/progreso/")
+        self.assertEqual((progreso["racha"], progreso["hoy"], progreso["terminados"]), (1, True, 1))
+        cuenta = Cuenta.objects.get(pk=self.cuenta["id"])
+        for dias in (1, 2):
+            DiaEstudio.objects.create(cuenta=cuenta, fecha=self.hoy - timedelta(days=dias))
+        self.assertEqual(self.pedir(self.lector, "get", "biblioteca/progreso/")["racha"], 3)
+        # Si hoy aún no estudió, la racha se cuenta desde ayer.
+        DiaEstudio.objects.filter(cuenta=cuenta, fecha=self.hoy).delete()
+        progreso = self.pedir(self.lector, "get", "biblioteca/progreso/")
+        self.assertEqual((progreso["racha"], progreso["hoy"]), (2, False))
+
+    def test_repaso_espaciado(self):
+        self.habilitar()
+        doc = self.subir()
+        tarjeta = self.marcar(doc, texto="La fotosíntesis ocurre en los cloroplastos")
+        self.marcar(doc, texto="corto")
+        url = "biblioteca/repaso/"
+        datos = self.pedir(self.lector, "get", url)
+        self.assertEqual((datos["total"], datos["pendientes"], [t["id"] for t in datos["tarjetas"]]), (1, 1, [tarjeta["id"]]))
+        self.assertTrue(datos["tarjetas"][0]["nueva"])
+        manana = self.hoy + timedelta(days=1)
+        self.assertEqual(self.pedir(self.lector, "post", url + f"{tarjeta['id']}/", {"calificacion":2})["vence"], manana)
+        datos = self.pedir(self.lector, "get", url)
+        self.assertEqual((datos["pendientes"], datos["proxima"]), (0, manana))
+        self.assertEqual(self.pedir(self.lector, "post", url + f"{tarjeta['id']}/", {"calificacion":2})["intervalo"], 3)
+        self.assertEqual(self.pedir(self.lector, "post", url + f"{tarjeta['id']}/", {"calificacion":0})["intervalo"], 0)
+        self.pedir(self.lector, "post", url + f"{tarjeta['id']}/", {"calificacion":4}, status=400)
+        # Otro estudiante no puede calificar tarjetas ajenas.
+        otra = self.post(self.client, "cuentas/", {"codigo":"otra", "estado":"habilitada"})[0]
+        ajeno = APIClient()
+        self.login(ajeno, otra["codigo"], otra["clave"])
+        self.pedir(ajeno, "post", url + f"{tarjeta['id']}/", {"calificacion":2}, status=404)
+
+    def test_resaltados_avisos_y_filtros_del_registro(self):
+        self.habilitar()
+        doc = self.subir()
+        self.marcar(doc)
+        self.pedir(self.lector, "put", f"biblioteca/{doc['id']}/marcadores/2/", {"tipo":"pregunta"})
+        grupo = self.pedir(self.lector, "get", "biblioteca/resaltados/")[0]
+        self.assertEqual((grupo["documento"]["id"], len(grupo["anotaciones"]), grupo["marcadores"][0]["pagina"]), (doc["id"], 1, 2))
+        creados = [self.post(self.client, "avisos/", {"texto":f"Aviso {i}"}) for i in range(4)]
+        self.post(self.client, "avisos/", {"texto":"x" * 501}, status=400)
+        self.pedir(self.client, "patch", f"avisos/{creados[3]['id']}/", {"activo":False})
+        visibles = self.pedir(self.lector, "get", "biblioteca/avisos/")
+        self.assertEqual([a["texto"] for a in visibles], ["Aviso 2", "Aviso 1", "Aviso 0"])
+        self.pedir(self.client, "delete", f"avisos/{creados[0]['id']}/", status=204)
+        self.pedir(self.lector, "get", "avisos/", status=403)
+        acciones = {e["accion"] for e in self.pedir(self.client, "get", "auditoria/?categoria=avisos")}
+        self.assertEqual(acciones, {"aviso.crear", "aviso.editar", "aviso.eliminar"})
+        self.pedir(self.client, "get", "auditoria/?categoria=inventada", status=400)
+        actores = {e["actor"] for e in self.pedir(self.client, "get", f"auditoria/?actor={self.cuenta['codigo']}")}
+        self.assertEqual(actores, {self.cuenta["codigo"]})
+
+    def test_miniatura_vista_previa_resumen_y_actividad(self):
+        self.habilitar()
+        imagen = "data:image/png;base64,iVBORw0KGgo="
+        respuesta = self.client.post("/api/documentos/", {"archivos":SimpleUploadedFile("a.pdf", pdf_bytes(2)),
+                                                           "miniatura":imagen}, format="multipart")
+        self.assertEqual(respuesta.status_code, 201, respuesta.data)
+        doc = respuesta.data[0]
+        self.assertEqual(doc["miniatura"], imagen)
+        self.pedir(self.client, "put", f"documentos/{doc['id']}/miniatura/", {"imagen":"javascript:alert(1)"}, status=400)
+        self.pedir(self.client, "put", f"documentos/{doc['id']}/miniatura/", {"imagen":"data:image/png;base64," + "A" * 150_000}, status=400)
+        self.pedir(self.client, "put", f"documentos/{doc['id']}/miniatura/", {"imagen":""}, status=204)
+        previa = self.client.get(f"/api/documentos/{doc['id']}/contenido/")
+        self.assertEqual((previa.status_code, previa["Cache-Control"]), (200, "private, no-store"))
+        previa.close()
+        self.pedir(self.lector, "get", f"documentos/{doc['id']}/contenido/", status=403)
+        carpeta = self.post(self.client, "carpetas/", {"nombre":"Biología", "color":"azul"})
+        self.post(self.client, "carpetas/", {"nombre":"Otra", "color":"fucsia"}, status=400)
+        self.pedir(self.client, "patch", f"documentos/{doc['id']}/", {"carpeta":carpeta["id"]})
+        self.post(self.client, "asignaciones/", {"cuentas":[self.cuenta["id"]], "documentos":[doc["id"]]}, 204)
+        self.marcar(doc)
+        self.assertEqual(self.pedir(self.lector, "get", "biblioteca/")[0]["carpeta"]["color"], "azul")
+        self.assertEqual(self.pedir(self.client, "get", "documentos/")[0]["anotaciones"], 1)
+        resumen = self.pedir(self.client, "get", "resumen/")
+        self.assertEqual((resumen["documentos"], resumen["anotaciones"], resumen["cuentas"]["habilitada"]), (1, 1, 1))
+        actividad = self.pedir(self.client, "get", f"cuentas/{self.cuenta['id']}/actividad/")
+        self.assertEqual(actividad["documentos"][doc["id"]]["anotaciones"], 1)
+        self.assertIn("cuenta.autorizar", {e["accion"] for e in actividad["eventos"]})
 
 class MigracionDeDatos(TransactionTestCase):
     """Comprueba que 0005 convierte rentas en estados y une las anotaciones a la cuenta sin borrar nada."""

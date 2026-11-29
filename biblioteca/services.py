@@ -1,12 +1,15 @@
+import hashlib
+import re
 import secrets
 
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoError
+from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
-from .models import Cuenta, EventoAuditoria, Renta
+from .models import Cuenta, DiaEstudio, EventoAuditoria, Parametros, Renta
 
 
 def registrar(usuario, accion, **detalle):
@@ -60,3 +63,30 @@ def mantenimiento():
     """
     return None
 
+
+
+IDENTIFICADOR = re.compile(r"^[A-Za-z0-9-]{8,100}$")
+
+
+def huella(identificador):
+    """Huella SHA-256 del identificador del navegador. Nunca se guarda el identificador original."""
+    if not isinstance(identificador, str) or not IDENTIFICADOR.match(identificador):
+        return ""
+    return hashlib.sha256(("jhapuntes:" + identificador).encode()).hexdigest()
+
+
+def modo_de(cuenta):
+    """Modo de acceso efectivo: el propio de la cuenta si el administrador lo fijó, o el general."""
+    if cuenta.modo_acceso in Parametros.MODOS:
+        return cuenta.modo_acceso
+    return Parametros.objects.get_or_create(pk=1)[0].modo_acceso
+
+
+def registrar_dia(cuenta):
+    """Anota que la cuenta estudió hoy (base de la racha). Una sola fila por cuenta y día."""
+    DiaEstudio.objects.get_or_create(cuenta=cuenta, fecha=timezone.localdate())
+
+
+def vigentes(qs):
+    """Filtra anotaciones (o marcadores) a la versión vigente de su documento."""
+    return qs.filter(version_documento=F("documento__version"))

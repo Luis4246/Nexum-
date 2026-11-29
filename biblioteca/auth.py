@@ -8,8 +8,8 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Usuario
-from .services import cuenta_de, cuenta_habilitada, mantenimiento, registrar
+from .models import AccesoDispositivo, Parametros, Usuario
+from .services import cuenta_de, cuenta_habilitada, huella, invalidar, mantenimiento, modo_de, registrar
 
 
 class MantenimientoMiddleware:
@@ -30,6 +30,8 @@ MOTIVOS = {
     "pendiente": "Tu cuenta está pendiente de autorización.",
     "suspendida": "Tu cuenta está suspendida. Contacta a tu administrador.",
     "deshabilitada": "Tu cuenta está deshabilitada. Contacta a tu administrador.",
+    "otro_dispositivo": "Esta cuenta está vinculada a otro dispositivo. Pide a tu administrador que la libere "
+                        "para entrar desde aquí.",
 }
 
 
@@ -70,11 +72,51 @@ def login(request):
         causa = motivo(usuario)
         registrar(usuario, "login.denegado", motivo=causa)
         return Response({"detail": MOTIVOS[causa], "motivo": causa}, status=403)
+    if not usuario.es_admin:
+        rechazo = controlar_dispositivo(usuario, request.data, ahora)
+        if rechazo:
+            return rechazo
+    # El último acceso se anota solo cuando el ingreso ya fue aprobado.
+    usuario.last_login = ahora
+    usuario.save(update_fields=["last_login"])
     refresh = RefreshToken.for_user(usuario)
     refresh["version"] = usuario.version
     registrar(usuario, "login")
     return Response({"access": str(refresh.access_token), "refresh": str(refresh),
                      "usuario": usuario.username, "admin": usuario.es_admin})
+
+
+def controlar_dispositivo(usuario, datos, ahora):
+    """Aplica el modo de acceso de la cuenta. Devuelve una respuesta de rechazo o None si puede entrar.
+
+    - dispositivo: la cuenta queda vinculada al primer navegador; otro navegador es rechazado.
+    - sesion: se puede entrar desde cualquier lado, pero se cierran las sesiones anteriores.
+    - libre: sin restricción; solo se anota el navegador.
+    """
+    cuenta = cuenta_de(usuario)
+    marca = huella(datos.get("dispositivo"))
+    nombre = str(datos.get("dispositivo_nombre") or "")[:120]
+    modo = modo_de(cuenta)
+    if modo == Parametros.DISPOSITIVO:
+        if not marca:
+            return Response({"detail": "No se pudo identificar este navegador. Recarga la página e inténtalo de nuevo."},
+                            status=400)
+        if cuenta.dispositivo and cuenta.dispositivo != marca:
+            registrar(usuario, "login.rechazado", motivo="otro_dispositivo", dispositivo=nombre)
+            return Response({"detail": MOTIVOS["otro_dispositivo"], "motivo": "otro_dispositivo"}, status=403)
+        if not cuenta.dispositivo:
+            cuenta.dispositivo, cuenta.dispositivo_nombre, cuenta.dispositivo_en = marca, nombre, ahora
+            cuenta.save(update_fields=["dispositivo", "dispositivo_nombre", "dispositivo_en"])
+            registrar(usuario, "cuenta.vincular", cuenta=cuenta.pk, dispositivo=nombre)
+    elif modo == Parametros.SESION:
+        invalidar(usuario)
+    if marca:
+        acceso, creado = AccesoDispositivo.objects.get_or_create(
+            cuenta=cuenta, huella=marca, defaults={"nombre": nombre, "ultimo_acceso": ahora})
+        if not creado:
+            acceso.ultimo_acceso, acceso.nombre = ahora, nombre or acceso.nombre
+            acceso.save(update_fields=["ultimo_acceso", "nombre"])
+    return None
 
 
 def token_refresco(request):
