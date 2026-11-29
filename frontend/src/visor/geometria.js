@@ -100,6 +100,10 @@ export function anotacionesEn(anotaciones, x, y, W, H, tolerancia = 8) {
   })
 }
 
+// Colores del resaltador (los mismos de --nx-annotation-*; se guardan como hex en cada anotación).
+export const COLORES = [['Amarillo', '#F7D046'], ['Verde', '#5BC98C'], ['Azul', '#4D8FF7'], ['Rosa', '#EC6FA6'], ['Tinta', '#111C30']]
+export const NOMBRES_MARCADOR = { importante: 'Importante', repasar: 'Para repasar', pregunta: 'Pregunta de examen' }
+
 // Resumen legible de una anotación para la lista del panel lateral.
 export const NOMBRES_TIPO = { resaltado: 'Resaltado', subrayado: 'Subrayado', texto: 'Nota', dibujo: 'Dibujo libre', lapiz: 'Lápiz' }
 export const resumen = a => a.texto || a.contenido || (a.tipo === 'dibujo' || a.tipo === 'lapiz' ? 'Trazo a mano' : '')

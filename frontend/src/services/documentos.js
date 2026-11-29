@@ -36,6 +36,8 @@ export const guardarMiniatura = (id, imagen) => api.put(`documentos/${id}/miniat
 export const vistaPrevia = (id, version) =>
   api.get(`documentos/${id}/contenido/`, { responseType: 'arraybuffer', params: version ? { version } : {} }).then(r => r.data)
 export const eliminarCarpeta = id => api.delete(`carpetas/${id}/`)
+// «Qué resaltan»: anotaciones por página, frases más resaltadas y avance de lectura (versión vigente).
+export const mapaDocumento = id => api.get(`documentos/${id}/mapa/`).then(r => r.data)
 
 // Genera, de a una y en segundo plano, las portadas de los documentos que no tienen (por ejemplo, los subidos
 // antes de que existieran las miniaturas). Devuelve cuántas guardó. Cada documento se intenta una vez por visita.

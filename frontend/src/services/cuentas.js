@@ -14,3 +14,9 @@ const limpio = filtros => Object.fromEntries(Object.entries(filtros || {}).filte
 export const leerAuditoria = (filtros = {}) => api.get('auditoria/', { params: limpio(filtros) }).then(r => r.data)
 export const leerResumen = () => api.get('resumen/').then(r => r.data)
 export const actividadCuenta = (id, filtros = {}) => api.get(`cuentas/${id}/actividad/`, { params: limpio(filtros) }).then(r => r.data)
+
+// Avisos para los estudiantes (se muestran arriba de su biblioteca; como máximo 3 activos a la vez).
+export const listarAvisos = () => api.get('avisos/').then(r => r.data)
+export const crearAviso = datos => api.post('avisos/', datos).then(r => r.data)
+export const editarAviso = (id, datos) => api.patch(`avisos/${id}/`, datos).then(r => r.data)
+export const eliminarAviso = id => api.delete(`avisos/${id}/`)

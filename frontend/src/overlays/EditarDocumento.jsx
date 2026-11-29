@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { mensaje } from '../api'
+import { navigate } from '../router'
 import { Button } from '../components/Button'
 import { PickerRow, UploadItem } from '../components/Carga'
 import { InlineAlert } from '../components/Feedback'
@@ -69,8 +70,10 @@ export default function EditarDocumento({ documento, carpetas, cuentas, maxMb, o
         <p className="nx-caption nx-muted">Vigente: versión {documento.version} · {documento.paginas} páginas. Las anteriores se conservan con las anotaciones de los estudiantes.</p></div>
         <Button variant="secondary" size="sm" icon="upload" disabled={ocupadoTotal} onClick={() => entrada.current.click()}>Subir nueva versión</Button></div>
       {version && <UploadItem archivo={version.archivo} estado={version.estado} progreso={version.progreso} error={version.error} />}
-      <ul className="nx-caption nx-muted" style={{ margin: 0, paddingLeft: 18 }}>{documento.versiones.map(v =>
-        <li key={v.numero}>Versión {v.numero}{v.numero === documento.version ? ' (vigente)' : ''} · {v.original} · {fecha(v.creado_en)}</li>)}</ul>
+      <ul className="nx-versiones">{documento.versiones.map(v =>
+        <li key={v.numero} className="nx-caption nx-muted"><span>Versión {v.numero}{v.numero === documento.version ? ' (vigente)' : ''} · {v.original} · {fecha(v.creado_en)}</span>
+          <Button variant="text" size="sm" icon="eye" onClick={() => navigate(`/admin/documentos/${documento.id}${v.numero === documento.version ? '' : '?version=' + v.numero}`)}
+            aria-label={'Ver la versión ' + v.numero}>Ver</Button></li>)}</ul>
       <input ref={entrada} type="file" accept="application/pdf,.pdf" hidden onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) subirVersion(f) }} />
     </div>
   </Modal>

@@ -1,13 +1,13 @@
 import { memo, useEffect, useId, useRef, useState } from 'react'
 import { TextLayer } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { anotacionesEn, coincidencias, rangoDePalabras, rectangulosDeRango, textoDePagina } from './geometria'
+import { anotacionesEn, coincidencias, NOMBRES_MARCADOR, rangoDePalabras, rectangulosDeRango, textoDePagina } from './geometria'
 
 // Grosor de cada herramienta de trazo, relativo al ancho de la página (S, M, L).
 export const GROSORES = { dibujo: [0.008, 0.012, 0.018], lapiz: [0.0015, 0.0025, 0.004] }
 const TAMANO_TEXTO = 13 / 680   // 13 px con la página a 680 px (100 %), como en el diseño.
 // Tope de píxeles del lienzo: Safari en iPad no dibuja lienzos de más de unos 16,7 millones de píxeles.
 export const MAX_PIXELES = 16_000_000
-export const NOMBRES_MARCADOR = { importante: 'Importante', repasar: 'Para repasar', pregunta: 'Pregunta de examen' }
+export { NOMBRES_MARCADOR }
 const porcentaje = v => v * 100 + '%'
 // Captura el puntero para seguir el gesto aunque salga del elemento (si el navegador no lo permite, se sigue sin captura).
 const capturar = e => { try { capturar(e) } catch { /* puntero ya liberado */ } }

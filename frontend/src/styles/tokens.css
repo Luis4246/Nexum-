@@ -70,6 +70,12 @@
   --nx-marcador-importante: #E8730F;
   --nx-marcador-repasar: #3E70C1;
   --nx-marcador-pregunta: #D93A56;
+  /* Repaso: botones de calificación (texto blanco, contraste ≥ 4,5:1) y barras de gráficos. */
+  --nx-calificar-otra: #C0392B;
+  --nx-calificar-dificil: #94600F;
+  --nx-calificar-bien: #2F7D4F;
+  --nx-calificar-facil: #2B66AE;
+  --nx-grafico: #C0550A;
 
   /* Colores de carpeta (tonos medios, legibles en ambos modos) */
   --nx-carpeta-naranja: #F2A445;
@@ -160,4 +166,5 @@
 
   --nx-elevation-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
   --nx-scrim: rgba(0, 0, 0, 0.6);
+  --nx-grafico: #E06A1C;
 }

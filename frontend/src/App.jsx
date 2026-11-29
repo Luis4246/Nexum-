@@ -15,19 +15,26 @@ import DetalleCliente from './pages/admin/DetalleCliente'
 import Configuracion from './pages/admin/Configuracion'
 import CrearCuenta from './overlays/CrearCuenta'
 import BibliotecaCliente from './pages/cliente/Biblioteca'
+import MisResaltados from './pages/cliente/MisResaltados'
 import Perfil from './pages/cliente/Perfil'
+import Repaso from './pages/cliente/Repaso'
+import Paleta from './components/Paleta'
+import { leerResumen } from './services/cuentas'
+import { leerRepaso } from './services/biblioteca'
 
 const Visor = React.lazy(() => import('./visor/Visor'))
 
 // Rutas por rol. El backend valida cada petición; esto solo decide qué pantalla mostrar.
 const ADMIN = [['/admin', InicioAdmin], ['/admin/documentos', DocumentosAdmin], ['/admin/estudiantes', Clientes],
   ['/admin/estudiantes/:id', DetalleCliente], ['/admin/configuracion', Configuracion]]
-const CLIENTE = [['/biblioteca', BibliotecaCliente], ['/perfil', Perfil]]
+const CLIENTE = [['/biblioteca', BibliotecaCliente], ['/resaltados', MisResaltados], ['/repaso', Repaso], ['/perfil', Perfil]]
 
 export default function App() {
   const [usuario, setUsuario] = useState(sesion)
   const [crear, setCrear] = useState(false)
   const [version, setVersion] = useState(0)
+  const [paleta, setPaleta] = useState(false)
+  const [pendientes, setPendientes] = useState(0)
   const ruta = useRoute()
   const avisar = useToast()
 
@@ -61,6 +68,26 @@ export default function App() {
     else if (usuario?.admin && ruta.path.startsWith('/biblioteca/')) navigate('/admin', { replace: true })
   }, [usuario, ruta.path])
 
+  // Contador de la barra: cuentas pendientes de autorización (admin) o tarjetas por repasar (estudiante).
+  // Se actualiza al cambiar de pantalla; si falla, simplemente no se muestra.
+  useEffect(() => {
+    if (!usuario || /^\/(biblioteca|admin\/documentos)\/\d/.test(ruta.path)) return
+    let activo = true
+    const pedir = usuario.admin ? leerResumen().then(r => r.cuentas.pendiente) : leerRepaso().then(r => r.pendientes)
+    pedir.then(n => { if (activo) setPendientes(n || 0) }).catch(() => { if (activo) setPendientes(0) })
+    return () => { activo = false }
+  }, [usuario, ruta.path, version])
+
+  // Ctrl+K abre la paleta de comandos del administrador (fuera de la vista previa de documentos).
+  useEffect(() => {
+    if (!usuario?.admin) return
+    const tecla = e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !/^\/admin\/documentos\/\d/.test(location.hash.slice(1))) { e.preventDefault(); setPaleta(p => !p) }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [usuario])
+
   async function salir() {
     try { await cerrarSesion() } catch { /* la sesión local se cierra igual */ }
     avisar('Sesión cerrada', '', 'info')
@@ -73,10 +100,12 @@ export default function App() {
     return <Landing />
   }
 
+  // Visor del estudiante y vista previa del administrador (el mismo visor en modo de solo lectura).
   const visor = !usuario.admin && match('/biblioteca/:id', ruta.path)
-  if (visor) return <React.Suspense fallback={<Spinner label="Abriendo documento…" />}>
-    <Visor id={Number(visor.id)} version={ruta.query.version ? Number(ruta.query.version) : null} usuario={usuario.usuario}
-      paginaInicial={ruta.query.pagina ? Number(ruta.query.pagina) : null} />
+  const previa = usuario.admin && match('/admin/documentos/:id', ruta.path)
+  if (visor || previa) return <React.Suspense fallback={<Spinner label="Abriendo documento…" />}>
+    <Visor key={ruta.path} id={Number((visor || previa).id)} version={ruta.query.version ? Number(ruta.query.version) : null} usuario={usuario.usuario}
+      paginaInicial={ruta.query.pagina ? Number(ruta.query.pagina) : null} modo={previa ? 'admin' : 'estudiante'} />
   </React.Suspense>
 
   const rutas = usuario.admin ? ADMIN : CLIENTE
@@ -87,8 +116,9 @@ export default function App() {
   }
   return <>
     <TopNav rol={usuario.admin ? 'admin' : 'cliente'} nombre={usuario.admin ? 'Administrador' : usuario.usuario} actual={ruta.path}
-      onSalir={salir} onCrearCuenta={() => setCrear(true)} />
+      onSalir={salir} onCrearCuenta={() => setCrear(true)} pendientes={pendientes} onBuscar={() => setPaleta(true)} />
     {Pagina ? <Pagina key={ruta.path + version} {...params} query={ruta.query} usuario={usuario} /> : <Spinner />}
+    {paleta && <Paleta onClose={() => setPaleta(false)} onCrearCuenta={() => { setPaleta(false); setCrear(true) }} />}
     {crear && <CrearCuenta onClose={() => setCrear(false)} onCreada={c => { setCrear(false); setVersion(v => v + 1); navigate('/admin/estudiantes/' + c.id) }} />}
   </>
 }

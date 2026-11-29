@@ -15,19 +15,25 @@ import SubirDocumentos from '../../overlays/SubirDocumentos'
 import { CarpetaForm } from '../../overlays/Varios'
 import { cargarTodo } from './datos'
 import { TablaDocumentos } from './Tablas'
+import { navigate } from '../../router'
+import MapaDocumento from '../../overlays/MapaDocumento'
+import { AsignarEstudiantes, MoverCarpeta } from '../../overlays/Lote'
+import BarraLote, { useSeleccion } from './BarraLote'
 
 const ORDENES = { recientes: ['Más recientes primero', (a, b) => b.creado_en.localeCompare(a.creado_en)],
   antiguos: ['Más antiguos primero', (a, b) => a.creado_en.localeCompare(b.creado_en)],
   nombre: ['Nombre (A–Z)', (a, b) => a.titulo.localeCompare(b.titulo, 'es')] }
 
 // A-10 · Biblioteca de documentos del administrador, con carpetas como pestañas.
-export default function Documentos() {
+export default function Documentos({ query = {} }) {
   const { datos, error, recargar } = useDatos(async () => ({ ...(await cargarTodo()), parametros: await leerParametros() }))
   const [carpeta, setCarpeta] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [orden, setOrden] = useState('recientes')
-  const [overlay, setOverlay] = useState(null)
+  // ?subir=1 (por ejemplo, desde la paleta Ctrl+K) abre directamente la ventana de carga.
+  const [overlay, setOverlay] = useState(() => query.subir ? { tipo: 'subir' } : null)
   const avisar = useToast()
+  const [seleccion, seleccionar, limpiar] = useSeleccion()
   // Portadas que faltan: se generan en este navegador y se guardan; al terminar se recarga la lista.
   useEffect(() => {
     if (!datos) return
@@ -43,6 +49,9 @@ export default function Documentos() {
   const actual = carpetas.find(c => c.id === carpeta)
   const editando = overlay?.tipo === 'editar' && documentos.find(d => d.id === overlay.id)
   const cerrar = () => setOverlay(null)
+  // Solo cuentan los seleccionados que siguen a la vista con la carpeta y la búsqueda actuales.
+  const elegidos = visibles.filter(d => seleccion.has(d.id))
+  const terminarLote = (titulo, texto) => { cerrar(); limpiar(); avisar(titulo, texto); recargar() }
 
   return <main className="nx-page">
     <div className="nx-page__top">
@@ -63,12 +72,22 @@ export default function Documentos() {
       <div className="nx-search-row__sort"><SelectField label="Ordenar" hideLabel value={orden} onChange={e => setOrden(e.target.value)}>
         {Object.entries(ORDENES).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}</SelectField></div>
     </div>
-    {visibles.length ? <TablaDocumentos documentos={visibles} cuentas={cuentas} onEditar={d => setOverlay({ tipo: 'editar', id: d.id })} onEliminar={d => setOverlay({ tipo: 'eliminar', doc: d })} />
+    {elegidos.length > 0 && <BarraLote cantidad={elegidos.length} nombre={['documento seleccionado', 'documentos seleccionados']} onLimpiar={limpiar}>
+      <Button variant="secondary" size="sm" icon="users" onClick={() => setOverlay({ tipo: 'loteEstudiantes' })}>Asignar a estudiantes</Button>
+      <Button variant="secondary" size="sm" icon="folder-input" onClick={() => setOverlay({ tipo: 'loteCarpeta' })}>Mover a carpeta</Button>
+    </BarraLote>}
+    {visibles.length ? <TablaDocumentos documentos={visibles} cuentas={cuentas} onEditar={d => setOverlay({ tipo: 'editar', id: d.id })} onEliminar={d => setOverlay({ tipo: 'eliminar', doc: d })}
+      onVer={d => navigate('/admin/documentos/' + d.id)} onMapa={d => setOverlay({ tipo: 'mapa', doc: d })} seleccion={seleccion} onSeleccion={seleccionar} />
       : <div className="nx-card">{busqueda ? <EmptyState icon="search" title={`No encontramos «${busqueda}»`} action={<Button variant="secondary" onClick={() => setBusqueda('')}>Limpiar búsqueda</Button>}>Revisa el nombre del documento o busca en otra carpeta.</EmptyState>
         : <EmptyState icon={actual ? 'folder' : 'file-text'} title={actual ? 'Esta carpeta está vacía' : 'Aún no hay documentos'}
           action={<Button icon="upload" onClick={() => setOverlay({ tipo: 'subir' })}>Subir documentos</Button>}>
           {actual ? 'Sube documentos a esta carpeta o mueve otros desde «Editar».' : 'Sube tu primer PDF para empezar a organizar la biblioteca.'}</EmptyState>}</div>}
 
+    {overlay?.tipo === 'mapa' && <MapaDocumento documento={overlay.doc} onClose={cerrar} />}
+    {overlay?.tipo === 'loteEstudiantes' && <AsignarEstudiantes documentos={elegidos} cuentas={cuentas} onClose={cerrar}
+      onGuardado={n => terminarLote('Documentos asignados', `${plural(elegidos.length, 'documento', 'documentos')} a ${plural(n, 'estudiante', 'estudiantes')}.`)} />}
+    {overlay?.tipo === 'loteCarpeta' && <MoverCarpeta documentos={elegidos} carpetas={carpetas} onClose={cerrar}
+      onGuardado={n => terminarLote('Documentos movidos', plural(n, 'documento', 'documentos'))} />}
     {overlay?.tipo === 'subir' && <SubirDocumentos carpetas={carpetas} cuentas={cuentas} maxMb={parametros.max_mb} carpetaInicial={carpeta || ''}
       onClose={() => { cerrar(); recargar() }} onListo={() => { cerrar(); recargar() }} />}
     {overlay?.tipo === 'carpeta' && <CarpetaForm carpeta={overlay.carpeta} onClose={cerrar}

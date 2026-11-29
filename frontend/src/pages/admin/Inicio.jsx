@@ -16,6 +16,7 @@ import { cargarTodo } from './datos'
 import { plural } from '../../utils/formato'
 import { TablaClientes, TablaDocumentos } from './Tablas'
 import { accionesRapidas, OverlaysCuenta } from './AccionesCuenta'
+import Avisos from './Avisos'
 
 // A-05 · Inicio del administrador: subir documentos, crear cuentas y lo más reciente de cada lista.
 // Agrega las cifras del resumen junto al título y avisos cuando hay algo que atender.
@@ -74,6 +75,7 @@ export default function Inicio() {
       {cuentas.length ? <TablaClientes cuentas={cuentas.slice(0, 4)} documentos={documentos} onGestionar={c => navigate('/admin/estudiantes/' + c.id)} acciones={c => accionesRapidas(c, setOverlay)} />
         : <div className="nx-card"><EmptyState icon="users" title="Aún no hay estudiantes" action={<Button onClick={() => setOverlay({ tipo: 'crear' })}>Crear la primera cuenta</Button>}>Crea la primera cuenta para darle acceso a un estudiante.</EmptyState></div>}
     </section>
+    <Avisos />
 
     {overlay?.tipo === 'subir' && <SubirDocumentos iniciales={overlay.archivos} carpetas={carpetas} cuentas={cuentas} maxMb={parametros.max_mb}
       onClose={() => { cerrar(); recargar() }} onListo={() => { cerrar(); navigate('/admin/documentos') }} />}

@@ -12,8 +12,10 @@ import { Menu } from '../components/Menu'
 import { Modal } from '../components/Overlay'
 import { navigate } from '../router'
 import { anotaciones as leerAnotaciones, contenido, leerMarcadores, marcarPagina, miBiblioteca, quitarMarcador, registrarLectura } from '../services/biblioteca'
+import { listarDocumentos, vistaPrevia } from '../services/documentos'
 import { fecha, fechaHora, plural } from '../utils/formato'
 import { Atajos, Celebracion, MARCADORES } from './Flotantes'
+import { COLORES } from './geometria'
 import Hojas from './Hojas'
 import Lateral from './Lateral'
 import Pagina from './Pagina'
@@ -27,7 +29,6 @@ GlobalWorkerOptions.workerSrc = worker
 const HERRAMIENTAS = [['seleccion', 'mouse-pointer-2', 'Seleccionar (V)'], ['dibujo', 'brush', 'Dibujo libre (B)'], ['lapiz', 'pencil', 'Lápiz (P)'],
   ['resaltado', 'highlighter', 'Resaltador (H)'], ['subrayado', 'underline', 'Subrayado (U)'], ['texto', 'type', 'Texto (T)'], ['borrador', 'eraser', 'Borrador (E)']]
 const ATAJOS = { v: 'seleccion', b: 'dibujo', p: 'lapiz', h: 'resaltado', u: 'subrayado', t: 'texto', e: 'borrador' }
-const COLORES = [['Amarillo', '#F7D046'], ['Verde', '#5BC98C'], ['Azul', '#4D8FF7'], ['Rosa', '#EC6FA6'], ['Tinta', '#111C30']]
 const COLOR_INICIAL = { resaltado: '#F7D046', subrayado: '#4D8FF7', dibujo: '#EC6FA6', lapiz: '#111C30', texto: '#EC6FA6' }
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3]
 const ESTADO_GUARDADO = { guardado: ['Guardado', 'circle-check'], pendiente: ['Sin guardar'], guardando: ['Guardando…'], error: ['No se pudo guardar', 'circle-alert'] }
@@ -40,7 +41,10 @@ const pantallaCompletaDisponible = () => !!(document.fullscreenEnabled || docume
 const enPantallaCompleta = () => !!(document.fullscreenElement || document.webkitFullscreenElement)
 
 // C-12 · Visor y editor PDF del estudiante. Las anotaciones se guardan solas (useAnotaciones).
-export default function Visor({ id, version: versionPedida, usuario, paginaInicial }) {
+// modo="admin": vista previa del administrador de cualquier versión, sin anotaciones ni marcadores de estudiantes.
+export default function Visor({ id, version: versionPedida, usuario, paginaInicial, modo = 'estudiante' }) {
+  const admin = modo === 'admin'
+  const base_ = admin ? '/admin/documentos' : '/biblioteca'
   const [doc, setDoc] = useState(null)
   const [pdf, setPdf] = useState(null)
   const [error, setError] = useState('')
@@ -134,7 +138,7 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
 
   const vigente = doc?.version
   const numeroVersion = versionPedida || vigente
-  const editable = !!doc && numeroVersion === vigente
+  const editable = !admin && !!doc && numeroVersion === vigente
 
   // Avance de lectura: la página actual se informa al servidor un momento después de llegar a ella.
   // Solo cuando el estudiante se mueve, para que abrir el documento no borre la página a la que había llegado.
@@ -156,18 +160,19 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
     let vigenteCarga = true, tarea
     setPdf(null); setError(''); setPagina(1); setRango([1, 1]); setProporciones({}); setTextos({}); setMarcadores({})
     async function cargar() {
-      const lista = await miBiblioteca()
+      const lista = admin ? await listarDocumentos() : await miBiblioteca()
       const meta = lista.find(d => d.id === id)
       if (!meta) { if (vigenteCarga) setDoc(false); return }
       const numero = versionPedida || meta.version
-      const [archivo, marcas, paginas] = await Promise.all([contenido(id, numero), leerAnotaciones(id, numero), leerMarcadores(id, numero).catch(() => [])])
+      const [archivo, marcas, paginas] = admin ? [await vistaPrevia(id, numero), [], []]
+        : await Promise.all([contenido(id, numero), leerAnotaciones(id, numero), leerMarcadores(id, numero).catch(() => [])])
       if (!vigenteCarga) return
       const recursos = import.meta.env.DEV ? '/node_modules/pdfjs-dist/' : '/pdfjs/'
       tarea = getDocument({ data: new Uint8Array(archivo), isEvalSupported: false, cMapUrl: recursos + 'cmaps/', cMapPacked: true,
         standardFontDataUrl: recursos + 'standard_fonts/', wasmUrl: recursos + 'wasm/', iccUrl: recursos + 'iccs/' })
       const cargado = await tarea.promise
       if (!vigenteCarga) return
-      anot.reiniciar({ id, version: meta.version, editable: numero === meta.version }, marcas)
+      anot.reiniciar({ id, version: meta.version, editable: !admin && numero === meta.version }, marcas)
       setDoc(meta); setMarcadores(Object.fromEntries(paginas.map(m => [m.pagina, m.tipo]))); setPdf(cargado); salto0.current = paginaInicial
     }
     cargar().catch(e => { if (vigenteCarga) setError(e.response?.status === 404 ? 'Esta versión del documento no está disponible.' : mensaje(e)) })
@@ -176,7 +181,7 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
 
   // Protección existente: cada 15 s se comprueba que el documento siga asignado y en la misma versión.
   useEffect(() => {
-    if (!doc) return
+    if (!doc || admin) return
     const revisar = async () => {
       try {
         const actual = (await miBiblioteca()).find(d => d.id === id)
@@ -257,10 +262,10 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
   }, [ancho])
 
   // Al volver a la vista continua se muestra la página en la que se estaba en «Hojas».
-  const vistaPrevia = useRef(vista)
+  const vistaAnterior = useRef(vista)
   useEffect(() => {
-    if (vistaPrevia.current === vista || !pdf) return
-    vistaPrevia.current = vista
+    if (vistaAnterior.current === vista || !pdf) return
+    vistaAnterior.current = vista
     if (vista === 'continua') { const n = pagina; setTimeout(() => ranuras.current.get(n)?.scrollIntoView({ block: 'start' }), 50) }
   }, [vista, pdf])
 
@@ -388,14 +393,16 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
     if (anot.pendiente && !(await anot.guardar())) return setSalir(destino)
     alternativa ? alternativa() : navigate(destino)
   }
-  const volver = () => salirA('/biblioteca')
+  const volver = () => salirA(base_)
   const abrirVersion = n => {
-    const destino = '/biblioteca/' + id + (n == null || n === vigente ? '' : '?version=' + n)
-    salirA(destino, destino === '/biblioteca/' + id && !versionPedida ? () => setRecarga(r => r + 1) : null)
+    const destino = base_ + '/' + id + (n == null || n === vigente ? '' : '?version=' + n)
+    salirA(destino, destino === base_ + '/' + id && !versionPedida ? () => setRecarga(r => r + 1) : null)
   }
 
-  if (doc === false) return <main className="nx-visor"><div className="nx-page"><EmptyState icon="lock" title="Este documento ya no está disponible"
-    action={<Button onClick={() => navigate('/biblioteca')}>Volver a mis documentos</Button>}>Tu administrador lo quitó de tu biblioteca o cambió tu acceso.</EmptyState></div></main>
+  if (doc === false) return <main className="nx-visor"><div className="nx-page">{admin
+    ? <EmptyState icon="file-text" title="Este documento ya no existe" action={<Button onClick={() => navigate(base_)}>Volver a documentos</Button>}>Puede que se haya eliminado desde otra sesión.</EmptyState>
+    : <EmptyState icon="lock" title="Este documento ya no está disponible"
+    action={<Button onClick={() => navigate('/biblioteca')}>Volver a mis documentos</Button>}>Tu administrador lo quitó de tu biblioteca o cambió tu acceso.</EmptyState>}</div></main>
 
   const guardado = ESTADO_GUARDADO[anot.estado]
   const opciones = editable && ['dibujo', 'lapiz', 'resaltado', 'subrayado', 'texto'].includes(herramienta)
@@ -422,14 +429,14 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
   return <div className={'nx-visor nx-papel--' + papel + (vista === 'hojas' ? ' nx-visor--hojas' : '')}>
     <header className="nx-visor__head">
       <div className="nx-visor__left">
-        <Button variant="text" size="sm" icon="chevron-left" onClick={volver} aria-label="Volver a mis documentos"><span className="nx-visor__back-text">Mis documentos</span></Button>
+        <Button variant="text" size="sm" icon="chevron-left" onClick={volver} aria-label={admin ? 'Volver a documentos' : 'Volver a mis documentos'}><span className="nx-visor__back-text">{admin ? 'Documentos' : 'Mis documentos'}</span></Button>
         <span className="nx-visor__divider" />
         {pdf && <Button variant="secondary" size="sm" icon="panel-left" aria-expanded={panelAbierto} aria-label="Índice" onClick={alternarPanel}><span className="nx-visor__panel-text">Índice</span></Button>}
         <div className="nx-visor__title"><strong>{doc?.titulo || 'Abriendo documento…'}</strong>
           {doc && <span className="nx-caption nx-muted nx-visor__meta">{plural(total, 'página', 'páginas')}{doc.asignado_en ? ' · Asignado el ' + fecha(doc.asignado_en) : ''}</span>}</div>
         {doc && doc.versiones.length > 1 && <Menu label="Versiones" items={doc.versiones.map(v => ({ label: `Versión ${v.numero}${v.numero === vigente ? ' (vigente)' : ''} · ${fecha(v.creado_en)}`,
           icon: v.numero === numeroVersion ? 'check' : 'file-text', onSelect: () => abrirVersion(v.numero) }))}
-          trigger={p => <Button variant="secondary" size="sm" {...p}>Versión {numeroVersion}{editable ? '' : ' (anterior)'}</Button>} />}
+          trigger={p => <Button variant="secondary" size="sm" {...p}>Versión {numeroVersion}{numeroVersion === vigente ? '' : ' (anterior)'}</Button>} />}
       </div>
       <div className="nx-visor__right">
         {buscador && <div className="nx-buscador" role="search">
@@ -461,7 +468,8 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
           <span className="nx-toolbar__divider" />
           <IconButton icon="undo-2" label="Deshacer (Ctrl+Z)" onClick={anot.deshacer} disabled={!anot.puedeDeshacer} />
           <IconButton icon="redo-2" label="Rehacer (Ctrl+Mayús+Z)" onClick={anot.rehacer} disabled={!anot.puedeRehacer} />
-        </div> : <div className="nx-readonly"><Icon name="lock" size={16} />Versión anterior · Solo consulta de tus anotaciones</div>}
+        </div> : <div className="nx-readonly"><Icon name={admin ? 'eye' : 'lock'} size={16} />{admin ? `Vista previa · versión ${numeroVersion}${numeroVersion === vigente ? ' (vigente)' : ''} · sin anotaciones de estudiantes`
+          : 'Versión anterior · Solo consulta de tus anotaciones'}</div>}
         {opciones && <div className="nx-tool-options" role="group" aria-label="Opciones de la herramienta">
           <span className="nx-caption nx-muted">Color</span>
           {COLORES.map(([nombre, valor]) => <button key={valor} type="button" className="nx-swatch" aria-pressed={color === valor} aria-label={nombre}
@@ -473,7 +481,7 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
             {entrada === 'lapiz' ? 'Pasa el lápiz sobre el texto' : 'Pasa el dedo o el lápiz sobre el texto'}</span>}
         </div>}
       </div>}
-      {aviso && <div className="nx-visor__alert"><InlineAlert type="info">{aviso} {editable && 'Tus anotaciones ya están guardadas; '}
+      {aviso && !admin && <div className="nx-visor__alert"><InlineAlert type="info">{aviso} {editable && 'Tus anotaciones ya están guardadas; '}
         <Button variant="text" size="sm" onClick={() => { setAviso(''); abrirVersion(null) }}>abre la versión nueva</Button>.</InlineAlert></div>}
       {editable && anot.estado === 'error' && anot.falla && <div className="nx-visor__alert"><InlineAlert type="warning"
         action={<Button variant="text" size="sm" onClick={anot.reintentar}>Reintentar</Button>}>{anot.falla}</InlineAlert></div>}

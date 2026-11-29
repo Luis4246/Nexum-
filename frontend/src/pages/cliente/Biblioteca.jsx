@@ -3,6 +3,7 @@ import { Button } from '../../components/Button'
 import { EmptyState, InlineAlert, Spinner } from '../../components/Feedback'
 import { SearchField } from '../../components/Field'
 import Icon from '../../components/Icon'
+import Bienvenida, { bienvenidaVista } from '../../components/Bienvenida'
 import { DocumentCard, FolderTabs } from '../../components/Library'
 import useDatos from '../../hooks/useDatos'
 import { navigate } from '../../router'
@@ -30,6 +31,7 @@ export default function Biblioteca() {
   const [busqueda, setBusqueda] = useState('')
   const [bienvenida, setBienvenida] = useState(() => !sessionStorage.getItem('nx-bienvenida'))
   const [cerrados, setCerrados] = useState(avisosCerrados)
+  const [pasos, setPasos] = useState(() => !bienvenidaVista())
   const docs = datos?.documentos
   const carpetas = useMemo(() => {
     const mapa = new Map()
@@ -79,5 +81,6 @@ export default function Biblioteca() {
       : <div className="nx-card">{busqueda ? <EmptyState icon="search" title={`No encontramos «${busqueda}»`}
         action={<Button variant="secondary" onClick={() => setBusqueda('')}>Limpiar búsqueda</Button>}>Revisa la ortografía o prueba con otra palabra del nombre del documento.</EmptyState>
         : <EmptyState title="Sin documentos asignados">Cuando tu administrador te asigne documentos, aparecerán aquí.</EmptyState>}</div>}
+    {pasos && <Bienvenida onClose={() => setPasos(false)} />}
   </main>
 }

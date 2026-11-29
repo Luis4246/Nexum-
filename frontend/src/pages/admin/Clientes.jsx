@@ -10,6 +10,8 @@ import { Credenciales, CrearLote } from '../../overlays/Varios'
 import { nombreCuenta, plural } from '../../utils/formato'
 import { cargarTodo } from './datos'
 import { accionesRapidas, OverlaysCuenta } from './AccionesCuenta'
+import { AsignarDocumentosLote, EstadoLote, ESTADOS_LOTE } from '../../overlays/Lote'
+import BarraLote, { useSeleccion } from './BarraLote'
 import { TablaClientes } from './Tablas'
 
 const FILTROS = [['todos', 'Todos'], ['habilitada', 'Activas'], ['pendiente', 'Pendientes'], ['suspendida', 'Suspendidas'], ['deshabilitada', 'Deshabilitadas']]
@@ -28,6 +30,7 @@ export default function Clientes({ query = {} }) {
   const [busqueda, setBusqueda] = useState('')
   const [overlay, setOverlay] = useState(null)
   const avisar = useToast()
+  const [seleccion, seleccionar, limpiar] = useSeleccion()
   const visibles = useMemo(() => (datos?.cuentas || []).filter(c => cumple(c, filtro)
     && (nombreCuenta(c) + ' ' + c.correo + ' ' + c.codigo).toLowerCase().includes(busqueda.toLowerCase())).sort(ORDENES[orden][1]),
   [datos, filtro, busqueda, orden])
@@ -36,6 +39,9 @@ export default function Clientes({ query = {} }) {
   const pendientes = cuentas.filter(c => c.estado === 'pendiente').length
   const alertas = cuentas.filter(c => c.alerta_dispositivos).length
   const filtros = alertas || filtro === 'alerta' ? [...FILTROS, ['alerta', 'Varios navegadores']] : FILTROS
+  // Solo cuentan las seleccionadas que siguen a la vista con el filtro y la búsqueda actuales.
+  const elegidas = visibles.filter(c => seleccion.has(c.id))
+  const terminarLote = (titulo, texto) => { setOverlay(null); limpiar(); avisar(titulo, texto); recargar() }
 
   return <main className="nx-page">
     <div className="nx-page__top">
@@ -54,8 +60,13 @@ export default function Clientes({ query = {} }) {
       <div className="nx-search-row__sort"><SelectField label="Ordenar" hideLabel value={orden} onChange={e => setOrden(e.target.value)}>
         {Object.entries(ORDENES).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}</SelectField></div>
     </div>
+    {elegidas.length > 0 && <BarraLote cantidad={elegidas.length} nombre={['cuenta seleccionada', 'cuentas seleccionadas']} onLimpiar={limpiar}>
+      <Button variant="secondary" size="sm" icon="file-text" onClick={() => setOverlay({ tipo: 'loteDocumentos' })}>Asignar documentos</Button>
+      {Object.entries(ESTADOS_LOTE).filter(([, c]) => elegidas.some(e => c.desde.includes(e.estado))).map(([accion, c]) =>
+        <Button key={accion} variant="secondary" size="sm" onClick={() => setOverlay({ tipo: 'loteEstado', accion })}>{c.boton}</Button>)}
+    </BarraLote>}
     {visibles.length ? <TablaClientes cuentas={visibles} documentos={documentos} onGestionar={c => navigate('/admin/estudiantes/' + c.id)}
-      acciones={c => accionesRapidas(c, setOverlay)} />
+      acciones={c => accionesRapidas(c, setOverlay)} seleccion={seleccion} onSeleccion={seleccionar} />
       : <div className="nx-card">{busqueda ? <EmptyState icon="search" title={`No hay estudiantes que coincidan con «${busqueda}»`}
         action={<Button variant="secondary" onClick={() => setBusqueda('')}>Limpiar búsqueda</Button>}>Revisa el nombre o el correo, o crea una cuenta nueva.</EmptyState>
         : <EmptyState icon="users" title={filtro === 'todos' ? 'Aún no hay estudiantes' : filtro === 'alerta' ? 'Ninguna cuenta entró desde varios navegadores'
@@ -66,6 +77,10 @@ export default function Clientes({ query = {} }) {
     {overlay?.tipo === 'crear' && <CrearCuenta onClose={() => { setOverlay(null); recargar() }} onCreada={c => navigate('/admin/estudiantes/' + c.id)} />}
     {overlay?.tipo === 'lote' && <CrearLote onClose={() => setOverlay(null)} onCreadas={lista => { setOverlay({ tipo: 'credencialesLote', lista }); recargar() }} />}
     {overlay?.tipo === 'credencialesLote' && <Credenciales titulo="Cuentas creadas" credenciales={overlay.lista} onClose={() => setOverlay(null)} />}
+    {overlay?.tipo === 'loteDocumentos' && <AsignarDocumentosLote cuentas={elegidas} documentos={documentos} carpetas={carpetas} onClose={() => setOverlay(null)}
+      onGuardado={n => terminarLote('Documentos asignados', `${plural(n, 'documento', 'documentos')} a ${plural(elegidas.length, 'estudiante', 'estudiantes')}.`)} />}
+    {overlay?.tipo === 'loteEstado' && <EstadoLote accion={overlay.accion} cuentas={elegidas} onClose={() => setOverlay(null)}
+      onGuardado={(n, hecho) => terminarLote(`${plural(n, 'cuenta', 'cuentas')} ${n === 1 ? hecho.replace(/s$/, '') : hecho}`)} />}
     <OverlaysCuenta overlay={overlay} setOverlay={setOverlay} documentos={documentos} carpetas={carpetas}
       alTerminar={(titulo, texto) => { setOverlay(null); avisar(titulo, texto); recargar() }} />
   </main>

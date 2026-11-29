@@ -78,6 +78,11 @@ La zona horaria por defecto es `America/Lima` (variable `DJANGO_TIME_ZONE`). Def
 - **Celebración:** la primera vez que el estudiante llega a la última página de una guía, que queda marcada como leída.
 - **Preferencias del navegador:** nx-vista, nx-papel, nx-zoom, nx-lateral, nx-lateral-pestana, nx-entrada y nx-lapiz-visto (localStorage).
 
+## Herramientas de estudio y del autor
+
+- **Estudiante:** «Mis resaltados» (#/resaltados) reúne anotaciones y páginas marcadas por guía, con filtros por tipo, color y texto. «Repaso» (#/repaso) convierte los resaltados y subrayados de 15 caracteres o más en tarjetas con la palabra o cifra clave oculta; se califican con Otra vez, Difícil, Bien o Fácil (teclas 1 a 4) y vuelven según el repaso espaciado. La barra muestra cuántas tarjetas hay por repasar. La primera vez en un navegador aparece una bienvenida de tres pasos.
+- **Administrador:** avisos para los estudiantes en el Inicio (se ven los 3 activos más recientes), «Qué resaltan» por documento (anotaciones por página, frases más resaltadas y avance de lectura, sin decir quién anotó qué), vista previa de cualquier versión (#/admin/documentos/:id, sin anotaciones de estudiantes), paleta de comandos con Ctrl+K y acciones en lote: asignar documentos y autorizar, suspender o reactivar varias cuentas; asignar o mover varios documentos. La barra muestra las cuentas pendientes de autorización.
+
 ## Operación local
 
 Cinco intentos fallidos de inicio de sesión bloquean la cuenta durante 15 minutos. En **Configuración** se ajusta el tamaño máximo por PDF (20 MB por defecto) y se consulta el registro de actividad. Los PDF se guardan en `privado/` con nombres aleatorios y solo se entregan a través de la API a quien tiene el documento asignado.

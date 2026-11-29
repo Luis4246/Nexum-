@@ -45,6 +45,8 @@
   font: 400 12px/16px var(--nx-font-text); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s;
 }
 .nx-tip:hover .nx-tip__label, .nx-tip:focus-within .nx-tip__label { opacity: 1; }
+/* En las acciones de una fila la ayuda va arriba y hacia la izquierda, para que la tabla no la recorte. */
+.nx-cell--end .nx-tip__label { left: auto; right: 0; top: auto; bottom: calc(100% + 4px); transform: none; }
 
 /* ---------- C03 · Input ---------- */
 .nx-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -61,6 +63,10 @@
   font: 400 14px/20px var(--nx-font-text); color: var(--nx-text-primary);
 }
 .nx-field__control input::placeholder { color: var(--nx-text-secondary); }
+.nx-field__control:has(textarea) { height: auto; padding: 8px 12px; }
+.nx-field__control textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; resize: vertical;
+  font: 400 14px/20px var(--nx-font-text); color: var(--nx-text-primary); }
+.nx-field__control textarea::placeholder { color: var(--nx-text-secondary); }
 .nx-field--disabled .nx-field__control { background: var(--nx-surface-sunken); box-shadow: none; color: var(--nx-text-disabled); }
 .nx-field--disabled .nx-field__label { color: var(--nx-text-disabled); }
 .nx-field__toggle { display: inline-flex; border: 0; background: none; padding: 0; color: var(--nx-text-secondary); cursor: pointer; }

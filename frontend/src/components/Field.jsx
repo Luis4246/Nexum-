@@ -25,6 +25,13 @@ export function TextField({ label, error, help, icon, hideLabel, disabled, ...pr
   </Field>
 }
 
+// Texto de varias líneas, con el mismo marco que los demás campos.
+export function TextArea({ label, error, help, hideLabel, disabled, ...props }) {
+  return <Field label={label} error={error} help={help} hideLabel={hideLabel} disabled={disabled} id={props.id}>
+    {(id, ayuda) => <textarea id={id} disabled={disabled} aria-invalid={!!error || undefined} aria-describedby={ayuda} rows={3} {...props} />}
+  </Field>
+}
+
 export function SearchField({ label = 'Buscar', ...props }) {
   return <TextField label={label} hideLabel icon="search" type="search" {...props} />
 }
