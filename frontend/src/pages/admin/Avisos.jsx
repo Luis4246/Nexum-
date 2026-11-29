@@ -12,6 +12,7 @@ import { fecha } from '../../utils/formato'
 
 const MAXIMO = 500
 const VISIBLES = 3   // el servidor muestra a los estudiantes los 3 avisos activos más recientes
+const EN_LISTA = 5   // en el Inicio se listan los 5 más recientes; el resto, al pedirlo
 
 // Avisos para los estudiantes (se ven arriba de su biblioteca). Va en el Inicio del administrador.
 export default function Avisos() {
@@ -21,6 +22,7 @@ export default function Avisos() {
   const [ocupado, setOcupado] = useState(false)
   const [falla, setFalla] = useState('')
   const [borrar, setBorrar] = useState(null)
+  const [todos, setTodos] = useState(false)
   const avisar = useToast()
 
   async function publicar(e) {
@@ -50,7 +52,7 @@ export default function Avisos() {
     </form>
     {(falla || error) && <InlineAlert type="error">{falla || error}</InlineAlert>}
     {activos.length > VISIBLES && <InlineAlert type="info">Hay {activos.length} avisos activos: los estudiantes solo ven los {VISIBLES} más recientes.</InlineAlert>}
-    {!datos ? !error && <Spinner /> : datos.length > 0 && <ul className="nx-avisos__lista">{datos.map(a => <li key={a.id} className={a.activo ? undefined : 'nx-avisos__inactivo'}>
+    {!datos ? !error && <Spinner /> : datos.length > 0 && <ul className="nx-avisos__lista">{(todos ? datos : datos.slice(0, EN_LISTA)).map(a => <li key={a.id} className={a.activo ? undefined : 'nx-avisos__inactivo'}>
       <div className="nx-avisos__texto">
         <span className={'nx-tag ' + (a.tipo === 'importante' ? 'nx-tag--alerta' : 'nx-tag--info')}>{a.tipo === 'importante' ? 'Importante' : 'Información'}</span>
         <p className="nx-body-sm">{a.texto}</p>
@@ -59,6 +61,8 @@ export default function Avisos() {
       <Toggle label={a.activo ? 'Visible' : 'Oculto'} checked={a.activo} onChange={() => alternar(a)} aria-label={(a.activo ? 'Ocultar' : 'Mostrar') + ' el aviso'} />
       <IconButton icon="trash-2" size="sm" tone="danger" label="Eliminar aviso" onClick={() => setBorrar(a)} />
     </li>)}</ul>}
+    {datos?.length > EN_LISTA && <Button variant="text" size="sm" onClick={() => setTodos(t => !t)}>
+      {todos ? 'Mostrar solo los más recientes' : `Ver los ${datos.length} avisos`}</Button>}
     {borrar && <Confirmar titulo="Eliminar este aviso" confirmar="Eliminar aviso" onClose={() => setBorrar(null)}
       onConfirm={async () => { await eliminarAviso(borrar.id); setBorrar(null); avisar('Aviso eliminado'); recargar() }}>
       «{borrar.texto}» dejará de verse y no se puede recuperar. Si solo quieres esconderlo por un tiempo, usa el interruptor.</Confirmar>}

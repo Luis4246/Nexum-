@@ -104,6 +104,31 @@ npm.cmd run build --prefix frontend
 
 
 
+## Pasar la rama jhapuntes a producción
+
+Render publica desde **main**. Estos pasos llevan los cambios de JHApuntes a producción sin arriesgar los datos. No hace falta crear servicios nuevos ni variables nuevas.
+
+1. **Respaldo antes de todo.** Render guarda una copia automática del disco cada 24 horas durante siete días; en la página **Disk** del servicio `nexum-api` confirma que existe una reciente. Además, haz una copia manual de la base en el mismo disco desde **Shell** del servicio `nexum-api`:
+
+   ```
+   python -c "import sqlite3; a=sqlite3.connect('/var/data/db.sqlite3'); b=sqlite3.connect('/var/data/respaldo-antes-jhapuntes.sqlite3'); a.backup(b); b.close()"
+   ```
+
+   Para guardarla también en tu equipo, ejecuta `wormhole send /var/data/respaldo-antes-jhapuntes.sqlite3` en esa Shell y, en tu equipo, `wormhole receive` con el código que muestra (requiere instalar magic-wormhole). Los PDF de `/var/data/privado` no cambian con esta actualización.
+2. **Variables.** Se mantienen `DJANGO_SECRET_KEY`, `NEXUM_DATA_DIR=/var/data` (no cambiar su nombre), `FRONTEND_ORIGIN` y `VITE_API_URL`. Opcional: `DJANGO_TIME_ZONE` (por defecto `America/Lima`).
+3. **Unir la rama.** En GitHub abre un pull request de `jhapuntes` hacia `main` y fusiónalo, o desde tu equipo:
+
+   ```
+   git checkout main
+   git pull
+   git merge jhapuntes
+   git push
+   ```
+
+   Render vuelve a desplegar los dos servicios. Al iniciar, el backend aplica la migración `0006_estudio_dispositivos_y_avisos`, que solo agrega columnas y tablas.
+4. **Revisión rápida.** Entra como administrador: el Inicio muestra las cifras y en **Configuración** el modo de acceso es «Una sesión a la vez». Abre **Documentos** y deja la página abierta un minuto: ahí se generan las miniaturas de los PDF que ya estaban subidos. Luego entra como estudiante desde un iPad o Safari, abre un documento, resalta algo y confirma que aparece «Guardado».
+5. **Si algo sale mal.** Desde **Shell** de `nexum-api` ejecuta `python manage.py migrate biblioteca 0005` (quita lo agregado por la 0006: marcadores, repaso, avisos y días de estudio; conserva cuentas, documentos y anotaciones) y después revierte la fusión en `main` con `git revert -m 1 <commit de la fusión>` y `git push`. Como último recurso, restaura la copia del disco desde la página **Disk**: se pierde todo lo ocurrido después de esa copia.
+
 ## Despliegue en Render
 
 1. En Render abre **New → Blueprint**, conecta el repositorio **Luis4246/Nexum-**, selecciona la rama **main** y el archivo **render.yaml**. Revisa el costo antes de aplicar. El backend utiliza una instancia de pago con un disco persistente de 1 GB. SQLite y los PDF privados se guardan en ese disco y las migraciones se ejecutan al iniciar el servicio.

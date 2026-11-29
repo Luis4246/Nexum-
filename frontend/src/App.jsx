@@ -117,7 +117,7 @@ export default function App() {
   return <>
     <TopNav rol={usuario.admin ? 'admin' : 'cliente'} nombre={usuario.admin ? 'Administrador' : usuario.usuario} actual={ruta.path}
       onSalir={salir} onCrearCuenta={() => setCrear(true)} pendientes={pendientes} onBuscar={() => setPaleta(true)} />
-    {Pagina ? <Pagina key={ruta.path + version} {...params} query={ruta.query} usuario={usuario} /> : <Spinner />}
+    {Pagina ? <Pagina key={ruta.path + JSON.stringify(ruta.query) + version} {...params} query={ruta.query} usuario={usuario} /> : <Spinner />}
     {paleta && <Paleta onClose={() => setPaleta(false)} onCrearCuenta={() => { setPaleta(false); setCrear(true) }} />}
     {crear && <CrearCuenta onClose={() => setCrear(false)} onCreada={c => { setCrear(false); setVersion(v => v + 1); navigate('/admin/estudiantes/' + c.id) }} />}
   </>
