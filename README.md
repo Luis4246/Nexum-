@@ -66,6 +66,18 @@ Cada cuenta puede tener además un modo propio que reemplaza al general, por eje
 
 La zona horaria por defecto es `America/Lima` (variable `DJANGO_TIME_ZONE`). Define cómo se muestran las fechas y cuándo termina el día para la racha de estudio y el repaso.
 
+## Visor del estudiante
+
+- **Guardado automático:** las anotaciones se guardan solas un momento después de cada cambio (Ctrl+S lo fuerza). Si se corta la conexión, se reintenta sola y el visor lo indica; al salir con cambios pendientes, primero intenta guardarlos.
+- **Panel lateral:** Índice (si el PDF trae temario), Páginas (miniaturas con marcadores) y Anotaciones (con filtros).
+- **Lectura:** vista continua o «Hojas» (una página a la vez), papel blanco, sepia o noche, zoom de 50 % a 300 %, pantalla completa y búsqueda sin distinguir mayúsculas ni tildes.
+- **Marcadores de página:** Importante, Para repasar y Pregunta de examen (tecla M o botón de la barra inferior).
+- **Entrada:** Mouse (selección de texto), Táctil (se resalta barriendo con el dedo o el lápiz, ajustado a palabras) y Solo lápiz (los dedos solo desplazan). El extremo borrador del lápiz borra cuando el equipo lo informa; el Apple Pencil no tiene borrador, así que en iPad se usa la herramienta Borrador. Las pantallas táctiles empiezan en «Hojas» y «Táctil».
+- **Atajos:** V, H, U, B, P, T y E (herramientas), Ctrl+Z / Ctrl+Mayús+Z, Ctrl+F, M, F y ? (lista completa dentro del visor).
+- **Protección:** marca de agua en mosaico con el usuario y la fecha y hora de apertura, sin menú contextual sobre la hoja, sin descarga y con la impresión en blanco. Ninguna web puede bloquear las capturas de pantalla ni la grabación del sistema operativo; la marca de agua deja claro de quién salió una copia.
+- **Celebración:** la primera vez que el estudiante llega a la última página de una guía, que queda marcada como leída.
+- **Preferencias del navegador:** nx-vista, nx-papel, nx-zoom, nx-lateral, nx-lateral-pestana, nx-entrada y nx-lapiz-visto (localStorage).
+
 ## Operación local
 
 Cinco intentos fallidos de inicio de sesión bloquean la cuenta durante 15 minutos. En **Configuración** se ajusta el tamaño máximo por PDF (20 MB por defecto) y se consulta el registro de actividad. Los PDF se guardan en `privado/` con nombres aleatorios y solo se entregan a través de la API a quien tiene el documento asignado.

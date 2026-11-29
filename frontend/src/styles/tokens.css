@@ -63,6 +63,13 @@
   --nx-annotation-ink: #111C30;
   --nx-annotation-sample: rgba(247, 208, 70, 0.45);  /* resaltado de ejemplo en la portada */
   --nx-marca-agua: rgba(43, 27, 17, 0.16);           /* sobre la hoja blanca, igual en ambos modos */
+  /* Visor: papel sepia, resultados de búsqueda y marcadores de página (iguales en ambos modos). */
+  --nx-papel-sepia: #F5EBD8;
+  --nx-busqueda: rgba(255, 150, 30, 0.38);
+  --nx-busqueda-activa: rgba(232, 115, 15, 0.7);
+  --nx-marcador-importante: #E8730F;
+  --nx-marcador-repasar: #3E70C1;
+  --nx-marcador-pregunta: #D93A56;
 
   /* Colores de carpeta (tonos medios, legibles en ambos modos) */
   --nx-carpeta-naranja: #F2A445;

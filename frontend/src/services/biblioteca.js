@@ -17,3 +17,8 @@ export const guardarAnotaciones = (id, version, crear, eliminar) =>
 export const registrarLectura = (id, pagina) => api.put(`biblioteca/${id}/lectura/`, { pagina }).then(r => r.data)
 export const miProgreso = () => api.get('biblioteca/progreso/').then(r => r.data)
 export const avisosActivos = () => api.get('biblioteca/avisos/').then(r => r.data)
+
+// Marcadores de página de una versión. Las versiones anteriores solo se consultan.
+export const leerMarcadores = (id, version) => api.get(`biblioteca/${id}/marcadores/`, { params: { version } }).then(r => r.data)
+export const marcarPagina = (id, pagina, tipo, version) => api.put(`biblioteca/${id}/marcadores/${pagina}/`, { tipo, version_documento: version }).then(r => r.data)
+export const quitarMarcador = (id, pagina, version) => api.delete(`biblioteca/${id}/marcadores/${pagina}/`, { data: { version_documento: version } })

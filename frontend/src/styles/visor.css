@@ -5,6 +5,8 @@
   height: 56px; padding: 0 16px; background: var(--nx-surface-raised); box-shadow: inset 0 -1px 0 var(--nx-border-subtle);
 }
 .nx-visor__left, .nx-visor__right { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.nx-visor__left { flex: 1 1 auto; }
+.nx-visor__right { flex: 0 0 auto; }
 .nx-visor__right { gap: 16px; }
 .nx-visor__divider { width: 1px; height: 24px; background: var(--nx-border-subtle); flex: none; }
 .nx-visor__title { display: flex; flex-direction: column; min-width: 0; }
@@ -52,15 +54,18 @@
 .nx-captura--texto { cursor: text; }
 .nx-entrada-texto { position: absolute; z-index: 6; min-width: 160px; padding: 2px 4px; border: 0; border-radius: 4px; outline: 2px solid var(--nx-border-focus);
   background: var(--nx-surface-raised); font-family: var(--nx-font-text); font-weight: 500; }
-.nx-agua { position: absolute; z-index: 4; top: 48%; left: 8%; width: 84%; transform: rotate(-30deg); text-align: center; pointer-events: none; user-select: none;
-  font-family: var(--nx-font-text); font-weight: 700; line-height: 1; white-space: nowrap; color: var(--nx-marca-agua); }
+/* Marca de agua en mosaico: usuario y fecha de apertura repetidos en diagonal por toda la hoja. */
+.nx-agua { position: absolute; inset: 0; z-index: 4; pointer-events: none; user-select: none; opacity: .75; }  /* 0,16 × 0,75 ≈ 0,12, como pide la auditoría */
+.nx-agua text { fill: var(--nx-marca-agua); font-family: var(--nx-font-text); font-weight: 600; }
 .nx-page-controls { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; gap: 4px; padding: 4px 8px; }
 .nx-page-controls__divider { width: 1px; height: 20px; margin: 0 4px; background: var(--nx-border-subtle); }
 .nx-page-controls output { min-width: 56px; text-align: center; font: 500 13px/16px var(--nx-font-text); }
 .nx-visor__alert { width: 680px; max-width: 100%; margin-top: 16px; }
 @media (max-width: 760px) {
   .nx-visor__head { padding: 0 8px; gap: 8px; }
-  .nx-visor__back-text, .nx-visor__divider, .nx-visor__meta { display: none; }
+  .nx-visor__back-text, .nx-visor__divider, .nx-visor__meta, .nx-visor__panel-text { display: none; }
+  .nx-visor__right { gap: 8px; }
+  .nx-save__texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .nx-floating { position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: auto; flex-direction: column-reverse; padding: 0; }
   .nx-toolbar { width: 100%; justify-content: flex-start; border-radius: 0; overflow-x: auto; }
   .nx-toolbar > * { flex: none; }
@@ -70,18 +75,131 @@
   .nx-visor__stage { padding: 12px 12px 160px; }
   .nx-ranura { scroll-margin-top: 68px; }
 }
-.nx-visor__lectura.con-temario { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); }
+.nx-visor__lectura.con-temario { display: grid; grid-template-columns: minmax(240px, 280px) minmax(0, 1fr); }
 .nx-temario { position: sticky; top: 56px; align-self: start; height: calc(100vh - 56px); height: calc(100dvh - 56px); overflow: auto; padding: 16px; background: var(--nx-surface-raised); border-right: 1px solid var(--nx-border-subtle); }
 .nx-temario h2 { margin: 0 0 12px; font-size: 18px; }
 .nx-temario form, .nx-temario label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .nx-temario input { width: 4em; padding: 4px; }
 .nx-temario ul { list-style: none; padding: 0; }
 .nx-temario ul ul { padding-inline-start: 12px; border-inline-start: 1px solid var(--nx-border-subtle); }
-.nx-temario li button { width: 100%; padding: 6px 4px; background: transparent; color: inherit; border: 0; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
-.nx-temario li button:hover { text-decoration: underline; }
+.nx-temario li > button:not(.nx-icon-btn) { width: 100%; padding: 6px 4px; background: transparent; color: inherit; border: 0; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.nx-temario li > button:not(.nx-icon-btn):hover { text-decoration: underline; }
 .nx-enlace-pdf { position: absolute; z-index: 5; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .nx-enlace-pdf:is(:hover, :focus-visible) { background: var(--nx-surface-pressed); }
-@media (max-width: 1023px) {
+@media (max-width: 1099px) {
   .nx-visor__lectura.con-temario { display: block; }
   .nx-temario { position: fixed; left: 0; top: 56px; bottom: 0; width: min(300px, 90vw); z-index: 29; box-shadow: var(--nx-elevation-overlay); }
 }
+
+/* ---------- Etapa 5 · Visor JHApuntes ---------- */
+.nx-visor__head { position: sticky; }
+.nx-avance { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; }
+.nx-avance i { display: block; height: 100%; background: var(--nx-brand-orange); transition: width .2s ease; }
+
+/* Búsqueda (Ctrl+F) */
+/* En pantallas anchas va en la cabecera; en teléfonos, como barra bajo la cabecera. */
+.nx-buscador { display: flex; align-items: center; gap: 4px; }
+.nx-buscador .nx-field { width: 240px; }
+.nx-buscador__cuenta { min-width: 96px; text-align: center; white-space: nowrap; }
+.nx-hallazgos { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.nx-hallazgo { position: absolute; border-radius: 2px; background: var(--nx-busqueda); mix-blend-mode: multiply; }
+.nx-hallazgo--activo { background: var(--nx-busqueda-activa); box-shadow: 0 0 0 2px var(--nx-brand-orange); }
+
+/* Papel: sepia tiñe el fondo de la hoja; noche invierte la hoja manteniendo los tonos. */
+.nx-papel--sepia .nx-hoja { background: var(--nx-papel-sepia); }
+.nx-papel--sepia .nx-hoja canvas { mix-blend-mode: multiply; }
+.nx-papel--noche .nx-hoja { filter: invert(.93) hue-rotate(180deg); }
+
+/* Herramientas en modo táctil y lápiz */
+.nx-captura--barrido { cursor: text; }
+.nx-captura--goma { cursor: cell; }
+.nx-tool-options__ayuda { margin-left: 4px; }
+
+/* Marcadores de página: cinta en la esquina de la hoja y color del botón de la barra inferior. */
+.nx-cinta { position: absolute; top: 0; right: 20px; z-index: 5; width: 16px; height: 26px; background: var(--nx-marcador-importante);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); pointer-events: auto; }
+.nx-cinta--repasar { background: var(--nx-marcador-repasar); }
+.nx-cinta--pregunta { background: var(--nx-marcador-pregunta); }
+.nx-marcar--importante { color: var(--nx-marcador-importante); }
+.nx-marcar--repasar { color: var(--nx-marcador-repasar); }
+.nx-marcar--pregunta { color: var(--nx-marcador-pregunta); }
+
+/* Barra inferior que se esconde al bajar leyendo */
+.nx-page-controls { transition: transform .2s ease, opacity .2s ease; }
+.nx-page-controls--oculta { transform: translate(-50%, calc(100% + 32px)); opacity: 0; pointer-events: none; }
+
+/* Vista «Hojas»: una página a la vez */
+.nx-hojas { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin-top: 24px; touch-action: pan-y pinch-zoom; }
+.nx-hojas__hoja { animation: nx-hoja-entra .16s ease-out; max-width: 100%; overflow-x: auto; }
+.nx-hojas__borde { flex: none; }
+@keyframes nx-hoja-entra { from { opacity: .4; } to { opacity: 1; } }
+.nx-visor--hojas .nx-visor__stage { padding-bottom: 88px; }
+
+/* Panel lateral: Índice, Páginas y Anotaciones */
+.nx-lateral.nx-temario { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.nx-lateral__head { display: flex; align-items: center; gap: 4px; padding: 8px 8px 0; box-shadow: inset 0 -1px 0 var(--nx-border-subtle); }
+.nx-lateral__tabs { display: flex; flex: 1; min-width: 0; overflow-x: auto; }
+.nx-lateral__tab { flex: none; height: 40px; padding: 0 10px; border: 0; background: none; color: var(--nx-text-secondary); font: 500 13px/16px var(--nx-font-text);
+  box-shadow: inset 0 -2px 0 transparent; cursor: pointer; white-space: nowrap; }
+.nx-lateral__tab[aria-selected="true"] { color: var(--nx-text-primary); box-shadow: inset 0 -2px 0 var(--nx-border-focus); }
+.nx-lateral__tab:focus-visible { outline: 2px solid var(--nx-border-focus); outline-offset: -2px; }
+.nx-lateral__cuerpo { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.nx-lateral__cuerpo > ul { margin: 0; }
+.nx-chips { gap: 6px; }
+.nx-chips .nx-folder-tab { height: 28px; padding: 0 10px; font-size: 12px; }
+.nx-paginas-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.nx-temario .nx-pagina-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 6px; border-radius: var(--nx-radius-sm); }
+.nx-temario .nx-pagina-item:hover { text-decoration: none; background: var(--nx-surface-sunken); }
+.nx-pagina-item[aria-current="page"] { background: var(--nx-surface-selected); box-shadow: inset 0 0 0 2px var(--nx-border-focus); }
+.nx-pagina-item .nx-cinta { top: 6px; right: 12px; width: 10px; height: 16px; }
+.nx-miniatura { display: block; width: 100%; background: var(--nx-papel-pdf); box-shadow: 0 0 0 1px var(--nx-border-subtle); overflow: hidden; }
+.nx-miniatura img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.nx-anot-grupo h3 { margin: 4px 0; }
+.nx-anot-grupo ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.nx-anot-item { display: flex; align-items: flex-start; gap: 4px; }
+.nx-temario .nx-anot-item > button:first-child { display: flex; align-items: flex-start; gap: 8px; flex: 1; min-width: 0; padding: 6px; border-radius: var(--nx-radius-sm); }
+.nx-temario .nx-anot-item > button:first-child:hover { text-decoration: none; background: var(--nx-surface-sunken); }
+.nx-anot-item > button > span { display: flex; flex-direction: column; min-width: 0; }
+.nx-anot-item .nx-body-sm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--nx-text-secondary); }
+.nx-anot-item__color { flex: none; width: 10px; height: 10px; margin-top: 3px; border-radius: 50%; }
+@media (min-width: 1100px) { .nx-lateral__cerrar { display: none; } }
+
+/* Atajos y celebración */
+.nx-atajos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 24px; }
+.nx-atajos h3 { margin: 0 0 8px; }
+.nx-atajos dl { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.nx-atajos dl > div { display: flex; align-items: center; gap: 10px; }
+.nx-atajos dt { flex: none; min-width: 96px; }
+.nx-atajos dd { margin: 0; }
+.nx-atajos kbd { display: inline-block; padding: 2px 6px; border-radius: 4px; background: var(--nx-surface-sunken); box-shadow: inset 0 -1px 0 var(--nx-border-strong);
+  font: 500 12px/16px var(--nx-font-text); color: var(--nx-text-primary); white-space: nowrap; }
+.nx-celebracion { display: flex; align-items: flex-start; gap: 12px; }
+.nx-celebracion > .nx-icon { flex: none; color: var(--nx-brand-orange); }
+.nx-confeti { position: fixed; inset: 0; z-index: 71; pointer-events: none; overflow: hidden; }
+.nx-confeti i { position: absolute; top: -16px; width: 8px; height: 14px; border-radius: 2px; background: var(--nx-brand-orange); animation: nx-caer 2.8s ease-in forwards; }
+.nx-confeti--1 { background: var(--nx-annotation-yellow) !important; }
+.nx-confeti--2 { background: var(--nx-annotation-green) !important; }
+.nx-confeti--3 { background: var(--nx-annotation-blue) !important; }
+.nx-confeti--4 { background: var(--nx-annotation-pink) !important; }
+.nx-confeti--5 { background: var(--nx-text-on-accent) !important; }
+@keyframes nx-caer { to { transform: translateY(110vh) rotate(calc(var(--giro) + 720deg)); opacity: .8; } }
+
+@media (max-width: 760px) {
+  .nx-buscador { position: fixed; top: 60px; left: 8px; right: 8px; z-index: 31; padding: 6px; border-radius: var(--nx-radius-md);
+    background: var(--nx-surface-raised); box-shadow: inset 0 0 0 1px var(--nx-border-subtle), var(--nx-elevation-overlay); }
+  .nx-buscador .nx-field { flex: 1 1 0; width: auto; min-width: 0; }
+  .nx-buscador .nx-field * { min-width: 0; }
+  .nx-buscador__cuenta { min-width: 0; }
+  .nx-hojas { gap: 0; }
+  .nx-hojas__borde { position: absolute; top: 50%; z-index: 6; transform: translateY(-50%); background: var(--nx-surface-raised); box-shadow: var(--nx-elevation-overlay); }
+  .nx-hojas__borde--izq { left: 0; }
+  .nx-hojas__borde--der { right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-page-controls, .nx-avance i { transition: none; }
+  .nx-hojas__hoja { animation: none; }
+  .nx-confeti { display: none; }
+}
+@media (hover: none) { .nx-hojas__borde { opacity: .9; } }
+/* En teléfonos angostos se quita «Ajustar a la pantalla» para que la barra quepa sin cortar sus menús. */
+@media (max-width: 420px) { .nx-page-controls__ajustar { display: none; } }
