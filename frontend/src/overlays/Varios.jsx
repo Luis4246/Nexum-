@@ -28,11 +28,21 @@ export function CarpetaForm({ carpeta, onClose, onGuardada }) {
 }
 
 // Contraseñas generadas por el backend: se muestran una sola vez para entregarlas al cliente.
+// Copia texto al portapapeles. La API moderna solo existe en contextos seguros (https o localhost);
+// si no está disponible, por ejemplo al entrar por http desde otro equipo, se usa el método clásico.
+async function copiar(texto) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(texto); return true } } catch { /* se intenta el método clásico */ }
+  const area = document.createElement('textarea')
+  area.value = texto; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0'
+  document.body.appendChild(area); area.select()
+  try { return document.execCommand('copy') } catch { return false } finally { area.remove() }
+}
+
 export function Credenciales({ titulo = 'Contraseña generada', credenciales, onClose }) {
   const [copiado, setCopiado] = useState(false)
   const texto = credenciales.map(c => `${c.codigo}\t${c.clave}`).join('\n')
   return <Modal size="sm" title={titulo} onClose={onClose} footer={<>
-    <Button variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(texto); setCopiado(true) } catch { setCopiado(false) } }}>{copiado ? 'Copiado' : 'Copiar'}</Button>
+    <Button variant="secondary" onClick={async () => setCopiado(await copiar(texto))}>{copiado ? 'Copiado' : 'Copiar'}</Button>
     <Button onClick={onClose}>Listo</Button></>}>
     <InlineAlert type="warning">Guarda {credenciales.length > 1 ? 'estas contraseñas' : 'esta contraseña'} antes de cerrar: no se volverá a mostrar.</InlineAlert>
     <dl className="nx-credenciales">{credenciales.map(c => <div key={c.codigo}><dt className="nx-label">{c.codigo}</dt><dd className="nx-label" style={{ fontFamily: 'monospace' }}>{c.clave}</dd></div>)}</dl>

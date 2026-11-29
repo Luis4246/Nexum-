@@ -129,7 +129,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'es-cl'
 
-TIME_ZONE = 'America/Santiago'
+# Zona horaria del cliente y sus estudiantes (Perú). Define cómo se muestran las fechas y cuándo termina el día
+# para la racha y el repaso. Las fechas se guardan en UTC, así que cambiarla no altera datos guardados.
+TIME_ZONE = os.environ.get('DJANGO_TIME_ZONE', 'America/Lima')
 
 USE_I18N = True
 

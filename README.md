@@ -60,6 +60,12 @@ Cinco intentos fallidos de inicio de sesión bloquean la cuenta durante 15 minut
 
 El comando `manage.py mantenimiento` se conserva por compatibilidad, pero ya no realiza tareas: el acceso dejó de depender de fechas de renta y las anotaciones no se purgan.
 
+## Navegadores compatibles
+
+NEXUM funciona en las versiones actuales y en las de los últimos años de Chrome, Edge, Opera y Brave (94 o superior), Firefox (93 o superior) y Safari en Mac, iPhone y iPad (16.4 o superior). El límite lo pone pdf.js, la librería que muestra los PDF: el visor usa su versión «legacy», que agrega las funciones de JavaScript recientes que faltan en navegadores más antiguos. Internet Explorer no es compatible.
+
+Para copiar contraseñas desde el panel, el navegador usa el portapapeles moderno cuando la página se abre por `https` o `localhost`, y un método alternativo cuando se entra por `http` desde otro equipo de la red.
+
 ## Verificación
 
 ```powershell

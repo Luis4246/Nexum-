@@ -11,7 +11,7 @@
 .nx-btn--primary { background: var(--nx-action-primary); color: var(--nx-text-on-inverse); }
 .nx-btn--primary:hover:not(:disabled) { background: var(--nx-action-primary-hover); }
 .nx-btn--secondary { background: var(--nx-surface-raised); color: var(--nx-text-link); box-shadow: inset 0 0 0 1px var(--nx-brand-violet); }
-.nx-btn--secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--nx-surface-accent) 40%, var(--nx-surface-raised)); }
+.nx-btn--secondary:hover:not(:disabled) { background: #E8E5F9; background: color-mix(in srgb, var(--nx-surface-accent) 40%, var(--nx-surface-raised)); }
 .nx-btn--text { background: transparent; color: var(--nx-text-link); }
 .nx-btn--text:hover:not(:disabled) { background: var(--nx-surface-sunken); }
 .nx-btn--danger { background: var(--nx-status-error); color: var(--nx-text-on-inverse); }
@@ -31,7 +31,7 @@
 }
 .nx-icon-btn--sm { width: 32px; height: 32px; }
 .nx-icon-btn:hover:not(:disabled) { background: var(--nx-surface-sunken); }
-.nx-icon-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--nx-brand-lavender) 45%, transparent); color: var(--nx-brand-violet); }
+.nx-icon-btn[aria-pressed="true"] { background: rgba(198, 189, 240, 0.45); background: color-mix(in srgb, var(--nx-brand-lavender) 45%, transparent); color: var(--nx-brand-violet); }
 .nx-icon-btn:disabled { color: var(--nx-text-disabled); cursor: default; }
 .nx-icon-btn--danger { color: var(--nx-status-error); }
 .nx-icon-btn--muted { color: var(--nx-text-secondary); }
@@ -266,7 +266,7 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
   display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 24px; border-radius: var(--nx-radius-lg);
   background: var(--nx-surface-raised); border: 1.5px dashed var(--nx-border-strong); text-align: center;
 }
-.nx-dropzone--drag { background: color-mix(in srgb, var(--nx-brand-lavender) 30%, transparent); border: 2px dashed var(--nx-brand-violet); }
+.nx-dropzone--drag { background: rgba(198, 189, 240, 0.3); background: color-mix(in srgb, var(--nx-brand-lavender) 30%, transparent); border: 2px dashed var(--nx-brand-violet); }
 .nx-dropzone--error { border-color: var(--nx-status-error); }
 .nx-dropzone__icon {
   display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%;
@@ -293,7 +293,7 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 .nx-picker-row {
   display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 12px; border-radius: var(--nx-radius-sm); cursor: pointer;
 }
-.nx-picker-row--selected { background: color-mix(in srgb, var(--nx-brand-lavender) 30%, transparent); }
+.nx-picker-row--selected { background: rgba(198, 189, 240, 0.3); background: color-mix(in srgb, var(--nx-brand-lavender) 30%, transparent); }
 .nx-picker-row__text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* ---------- C11 · Piezas internas de los overlays ---------- */
@@ -306,9 +306,9 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 }
 .nx-option-card input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .nx-option-card__dot { width: 16px; height: 16px; flex: none; margin-top: 1px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--nx-border-strong); background: var(--nx-surface-raised); }
-.nx-option-card:has(input:checked) { background: color-mix(in srgb, var(--nx-brand-lavender) 30%, transparent); box-shadow: inset 0 0 0 1.5px var(--nx-brand-violet); }
-.nx-option-card:has(input:checked) .nx-option-card__dot { box-shadow: inset 0 0 0 5px var(--nx-brand-violet); }
-.nx-option-card:has(input:focus-visible) { outline: 2px solid var(--nx-border-focus); outline-offset: 2px; }
+.nx-option-card--checked { background: rgba(198, 189, 240, 0.3); background: color-mix(in srgb, var(--nx-brand-lavender) 30%, transparent); box-shadow: inset 0 0 0 1.5px var(--nx-brand-violet); }
+.nx-option-card--checked .nx-option-card__dot { box-shadow: inset 0 0 0 5px var(--nx-brand-violet); }
+.nx-option-card input:focus-visible + .nx-option-card__dot { outline: 2px solid var(--nx-border-focus); outline-offset: 2px; }
 .nx-credenciales { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 14px 16px; border-radius: var(--nx-radius-md); background: var(--nx-surface-base); box-shadow: inset 0 0 0 1px var(--nx-border-subtle); }
 .nx-credenciales div { display: flex; justify-content: space-between; gap: 16px; }
 .nx-credenciales dd { margin: 0; overflow-wrap: anywhere; text-align: right; }

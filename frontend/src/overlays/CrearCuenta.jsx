@@ -85,7 +85,7 @@ export default function CrearCuenta({ onClose, onCreada }) {
     <fieldset className="nx-option-group">
       <legend className="nx-label">Estado de la cuenta</legend>
       {[['habilitada', 'Activa', 'El cliente puede iniciar sesión de inmediato.'], ['pendiente', 'Pendiente de autorización', 'El acceso queda en espera hasta que lo habilites.']].map(([valor, titulo, texto]) =>
-        <label key={valor} className="nx-option-card"><input type="radio" name="estado" value={valor} checked={form.estado === valor} onChange={cambiar('estado')} />
+        <label key={valor} className={'nx-option-card' + (form.estado === valor ? ' nx-option-card--checked' : '')}><input type="radio" name="estado" value={valor} checked={form.estado === valor} onChange={cambiar('estado')} />
           <span className="nx-option-card__dot" aria-hidden="true" /><span><span className="nx-label-strong">{titulo}</span><span className="nx-caption nx-muted" style={{ display: 'block' }}>{texto}</span></span></label>)}
     </fieldset>
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

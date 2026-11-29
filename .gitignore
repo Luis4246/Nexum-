@@ -10,3 +10,8 @@ frontend/dist/
 .env
 .env.*
 *.sqlite3-*
+
+# Copias de respaldo de la base (contienen datos de estudiantes), restos de pruebas y estáticos generados
+*.bak
+biblioteca/prueba-*/
+staticfiles/

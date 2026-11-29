@@ -36,7 +36,7 @@
 .nx-hero__toolbar { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px;
   padding: 4px; border-radius: var(--nx-radius-md); background: var(--nx-surface-raised); box-shadow: var(--nx-elevation-overlay); color: var(--nx-brand-navy); }
 .nx-hero__toolbar span { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; }
-.nx-hero__toolbar span.activo { background: color-mix(in srgb, var(--nx-brand-lavender) 45%, transparent); color: var(--nx-brand-violet); }
+.nx-hero__toolbar span.activo { background: rgba(198, 189, 240, 0.45); background: color-mix(in srgb, var(--nx-brand-lavender) 45%, transparent); color: var(--nx-brand-violet); }
 .nx-hero__page { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); width: 422px; height: 420px; padding: 40px 44px;
   background: var(--nx-surface-raised); display: flex; flex-direction: column; gap: 9px; overflow: hidden; }
 .nx-hero__page small { font: 500 7px/10px var(--nx-font-text); letter-spacing: .08em; color: var(--nx-text-secondary); }
@@ -44,7 +44,7 @@
 .nx-hero__page em { font-style: normal; font: 400 7.5px/11px var(--nx-font-text); color: var(--nx-text-secondary); }
 .nx-hero__page b { font: 600 9.5px/14px var(--nx-font-title); }
 .nx-hero__page p { font: 400 7.8px/13px var(--nx-font-text); }
-.nx-hero__page mark { background: color-mix(in srgb, var(--nx-annotation-yellow) 45%, transparent); color: inherit; }
+.nx-hero__page mark { background: rgba(247, 208, 70, 0.45); background: color-mix(in srgb, var(--nx-annotation-yellow) 45%, transparent); color: inherit; }
 .nx-hero__page hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--nx-border-subtle); }
 .nx-section { display: flex; flex-direction: column; gap: 40px; padding: 96px 120px; }
 .nx-section--raised { background: var(--nx-surface-raised); }
