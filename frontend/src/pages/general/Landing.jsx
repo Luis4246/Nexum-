@@ -34,7 +34,7 @@ export default function Landing() {
         <div className="nx-hero__text">
           <p className="nx-eyebrow">Plataforma privada de documentos</p>
           <h1 className="nx-display">Tus documentos PDF, compartidos y anotados en un solo lugar.</h1>
-          <p className="nx-body nx-muted">NEXUM reúne en un espacio privado los documentos que tu administrador te asigna. Ábrelos, resalta, subraya, dibuja y escribe sobre ellos, y guarda tu trabajo sin salir del navegador.</p>
+          <p className="nx-body nx-muted">JHApuntes reúne en un espacio privado los documentos que tu administrador te asigna. Ábrelos, resalta, subraya, dibuja y escribe sobre ellos, y guarda tu trabajo sin salir del navegador.</p>
           <div className="nx-hero__cta"><Button onClick={entrar}>Iniciar sesión</Button><Contacto /></div>
           <p className="nx-hero__note nx-caption nx-muted"><Icon name="lock" size={16} />El acceso es solo con una cuenta creada por tu administrador.</p>
         </div>
@@ -73,6 +73,6 @@ export default function Landing() {
         <div className="nx-band__actions"><Contacto /><Button className="nx-btn--light" onClick={entrar}>Iniciar sesión</Button></div>
       </section>
     </main>
-    <footer className="nx-foot"><span>© 2026 NEXUM</span>{CORREO_CONTACTO && <span>{CORREO_CONTACTO}</span>}</footer>
+    <footer className="nx-foot"><span>© 2026 JHApuntes</span>{CORREO_CONTACTO && <span>{CORREO_CONTACTO}</span>}</footer>
   </div>
 }

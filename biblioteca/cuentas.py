@@ -16,7 +16,7 @@ TRANSICIONES = {
     "suspender": ({Cuenta.HABILITADA, Cuenta.PENDIENTE}, Cuenta.SUSPENDIDA),
     "deshabilitar": ({Cuenta.HABILITADA, Cuenta.PENDIENTE, Cuenta.SUSPENDIDA}, Cuenta.DESHABILITADA),
 }
-SIN_RENTAS = "NEXUM ya no usa rentas: el acceso depende del estado de la cuenta. El historial de rentas sigue disponible."
+SIN_RENTAS = "JHApuntes ya no usa rentas: el acceso depende del estado de la cuenta. El historial de rentas sigue disponible."
 
 
 def salida(cuenta):

@@ -4,6 +4,7 @@ import { Button } from './Button'
 import { Menu } from './Menu'
 import { Avatar } from './Library'
 import { navigate } from '../router'
+import { TEMAS, useTema } from '../utils/tema'
 
 // C06 · Top nav, distinta por rol. Sin barra lateral.
 const ENLACES = {
@@ -12,13 +13,15 @@ const ENLACES = {
 }
 
 export default function TopNav({ rol, nombre, actual, onSalir, onCrearCuenta }) {
+  const [tema, elegirTema] = useTema()
   const activo = ruta => ruta === actual || (ruta !== '/admin' && actual.startsWith(ruta + '/'))
+  const temas = TEMAS.map(([valor, texto, icono]) => ({ label: valor === 'sistema' ? 'Tema del sistema' : 'Tema ' + texto.toLowerCase(), icon: icono, checked: tema === valor, onSelect: () => elegirTema(valor) }))
   const cuenta = rol === 'admin'
-    ? [{ label: 'Cerrar sesión', icon: 'log-out', onSelect: onSalir }]
-    : [{ label: 'Perfil', icon: 'user', onSelect: () => navigate('/perfil') }, 'divider', { label: 'Cerrar sesión', icon: 'log-out', onSelect: onSalir }]
+    ? [...temas, 'divider', { label: 'Cerrar sesión', icon: 'log-out', onSelect: onSalir }]
+    : [{ label: 'Perfil', icon: 'user', onSelect: () => navigate('/perfil') }, 'divider', ...temas, 'divider', { label: 'Cerrar sesión', icon: 'log-out', onSelect: onSalir }]
   return <header className="nx-topnav">
     <div className="nx-topnav__left">
-      <a className="nx-topnav__logo" href={rol === 'admin' ? '#/admin' : '#/biblioteca'} aria-label="NEXUM, ir al inicio"><Logo ancho={120} /></a>
+      <a className="nx-topnav__logo" href={rol === 'admin' ? '#/admin' : '#/biblioteca'} aria-label="JHApuntes, ir al inicio"><Logo ancho={120} /></a>
       <nav className="nx-topnav__links" aria-label="Navegación principal">
         {ENLACES[rol].map(([texto, ruta]) => <a key={ruta} href={'#' + ruta} className="nx-navlink" aria-current={activo(ruta) ? 'page' : undefined}>{texto}</a>)}
       </nav>

@@ -11,13 +11,13 @@ export function Menu({ trigger, items, label = 'Acciones' }) {
     const tecla = e => { if (e.key === 'Escape') { setAbierto(false); ancla.current?.querySelector('button')?.focus() } }
     document.addEventListener('mousedown', fuera)
     document.addEventListener('keydown', tecla)
-    ancla.current?.querySelector('[role="menuitem"]')?.focus()
+    ancla.current?.querySelector('[role^="menuitem"]')?.focus()
     return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla) }
   }, [abierto])
   const mover = e => {
     if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return
     e.preventDefault()
-    const opciones = [...ancla.current.querySelectorAll('[role="menuitem"]')]
+    const opciones = [...ancla.current.querySelectorAll('[role^="menuitem"]')]
     const i = opciones.indexOf(document.activeElement)
     opciones[(i + (e.key === 'ArrowDown' ? 1 : -1) + opciones.length) % opciones.length]?.focus()
   }
@@ -26,9 +26,11 @@ export function Menu({ trigger, items, label = 'Acciones' }) {
     {abierto && <div className="nx-menu" role="menu" aria-label={label} onKeyDown={mover}>
       {items.filter(Boolean).map((item, i) => item === 'divider'
         ? <div key={i} className="nx-menu__divider" role="separator" />
-        : <button key={i} type="button" role="menuitem" className={'nx-menu__item' + (item.danger ? ' nx-menu__item--danger' : '')}
+        : <button key={i} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked}
+          className={'nx-menu__item' + (item.danger ? ' nx-menu__item--danger' : '')}
           onClick={() => { setAbierto(false); item.onSelect() }}>
           {item.icon && <Icon name={item.icon} size={16} />}{item.label}
+          {item.checked && <Icon name="check" size={16} className="nx-menu__check" />}
         </button>)}
     </div>}
   </span>

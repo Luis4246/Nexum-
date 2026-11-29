@@ -27,11 +27,11 @@
 .nx-toolbar__divider { width: 1px; height: 24px; margin: 0 4px; background: var(--nx-border-subtle); }
 .nx-tool-options { gap: 8px; padding: 6px 12px; }
 .nx-swatch { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.nx-swatch i { width: 20px; height: 20px; border-radius: 50%; }
+.nx-swatch i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--nx-border-subtle); }
 .nx-swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--nx-border-focus); }
 .nx-thickness { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
 .nx-thickness i { border-radius: 50%; background: var(--nx-text-primary); }
-.nx-thickness[aria-pressed="true"] { background: rgba(198, 189, 240, 0.45); background: color-mix(in srgb, var(--nx-brand-lavender) 45%, transparent); }
+.nx-thickness[aria-pressed="true"] { background: var(--nx-surface-pressed); }
 .nx-readonly { gap: 8px; padding: 10px 16px; border-radius: var(--nx-radius-full); background: var(--nx-surface-inverse); color: var(--nx-text-on-inverse); font: 500 13px/16px var(--nx-font-text); box-shadow: var(--nx-elevation-overlay); }
 
 .nx-page-wrap { margin-top: 24px; max-width: 100%; overflow-x: auto; }
@@ -39,7 +39,7 @@
 .nx-paginas { display: flex; flex-direction: column; gap: 16px; }
 .nx-ranura { flex: none; scroll-margin-top: 136px; }
 .nx-ranura:empty { background: var(--nx-surface-raised); box-shadow: var(--nx-elevation-overlay); }
-.nx-hoja { position: relative; background: var(--nx-surface-raised); box-shadow: var(--nx-elevation-overlay); overflow: hidden; --scale-round-x: 1px; --scale-round-y: 1px; }
+.nx-hoja { position: relative; background: var(--nx-papel-pdf); box-shadow: var(--nx-elevation-overlay); overflow: hidden; --scale-round-x: 1px; --scale-round-y: 1px; }
 .nx-hoja canvas { display: block; width: 100%; height: 100%; }
 .nx-hoja .textLayer { z-index: 2; }
 .nx-hoja--sin-texto .textLayer { pointer-events: none; }
@@ -56,7 +56,7 @@
 .nx-entrada-texto { position: absolute; z-index: 6; min-width: 160px; padding: 2px 4px; border: 0; border-radius: 4px; outline: 2px solid var(--nx-border-focus);
   background: var(--nx-surface-raised); font-family: var(--nx-font-text); font-weight: 500; }
 .nx-agua { position: absolute; z-index: 4; top: 48%; left: 8%; width: 84%; transform: rotate(-30deg); text-align: center; pointer-events: none; user-select: none;
-  font-family: var(--nx-font-text); font-weight: 700; line-height: 1; white-space: nowrap; color: rgba(17, 28, 48, 0.16); color: color-mix(in srgb, var(--nx-text-primary) 16%, transparent); }
+  font-family: var(--nx-font-text); font-weight: 700; line-height: 1; white-space: nowrap; color: var(--nx-marca-agua); }
 .nx-page-controls { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; gap: 4px; padding: 4px 8px; }
 .nx-page-controls__divider { width: 1px; height: 20px; margin: 0 4px; background: var(--nx-border-subtle); }
 .nx-page-controls output { min-width: 56px; text-align: center; font: 500 13px/16px var(--nx-font-text); }
@@ -83,8 +83,8 @@
 .nx-temario li button { width: 100%; padding: 6px 4px; background: transparent; color: inherit; border: 0; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
 .nx-temario li button:hover { text-decoration: underline; }
 .nx-enlace-pdf { position: absolute; z-index: 5; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.nx-enlace-pdf:is(:hover, :focus-visible) { background: rgb(77 143 247 / 18%); }
+.nx-enlace-pdf:is(:hover, :focus-visible) { background: var(--nx-surface-pressed); }
 @media (max-width: 1023px) {
   .nx-visor__lectura.con-temario { display: block; }
-  .nx-temario { position: fixed; left: 0; top: 56px; bottom: 0; width: min(300px, 90vw); z-index: 29; box-shadow: 2px 4px 12px #0002; }
+  .nx-temario { position: fixed; left: 0; top: 56px; bottom: 0; width: min(300px, 90vw); z-index: 29; box-shadow: var(--nx-elevation-overlay); }
 }
