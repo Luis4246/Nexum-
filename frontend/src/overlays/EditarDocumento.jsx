@@ -6,6 +6,7 @@ import { InlineAlert } from '../components/Feedback'
 import { SelectField, TextField } from '../components/Field'
 import { Avatar } from '../components/Library'
 import { Modal } from '../components/Overlay'
+import { miniaturaDeArchivo } from '../pdf'
 import { asignar, editarDocumento, quitarAsignacion, reemplazarDocumento } from '../services/documentos'
 import { fecha, nombreCuenta, plural } from '../utils/formato'
 
@@ -41,7 +42,8 @@ export default function EditarDocumento({ documento, carpetas, cuentas, maxMb, o
     if (maxMb && archivo.size > maxMb * 1024 * 1024) return setVersion({ archivo, estado: 'error', error: `Supera el límite de ${maxMb} MB` })
     setVersion({ archivo, estado: 'subiendo', progreso: 0 })
     try {
-      await reemplazarDocumento(documento.id, archivo, p => setVersion(v => ({ ...v, progreso: p })))
+      const miniatura = await miniaturaDeArchivo(archivo)
+      await reemplazarDocumento(documento.id, archivo, p => setVersion(v => ({ ...v, progreso: p })), miniatura)
       setVersion({ archivo, estado: 'listo' })
       onGuardado({ cerrar: false })
     } catch (err) { setVersion({ archivo, estado: 'error', error: mensaje(err) }) }
@@ -49,7 +51,7 @@ export default function EditarDocumento({ documento, carpetas, cuentas, maxMb, o
 
   const ocupadoTotal = ocupado || version?.estado === 'subiendo'
   return <Modal as="form" onSubmit={guardar} title="Editar documento" onClose={ocupadoTotal ? undefined : onClose} size="lg"
-    footerInfo={plural(marcados.length, 'cliente asignado', 'clientes asignados')}
+    footerInfo={plural(marcados.length, 'estudiante asignado', 'estudiantes asignados')}
     footer={<><Button variant="text" onClick={onClose} disabled={ocupadoTotal}>Cancelar</Button><Button type="submit" loading={ocupado} disabled={ocupadoTotal}>Guardar cambios</Button></>}>
     {error && <InlineAlert type="error">{error}</InlineAlert>}
     <TextField label="Nombre del documento" value={form.titulo} onChange={e => setForm(f => ({ ...f, titulo: e.target.value }))} autoFocus />
@@ -57,14 +59,14 @@ export default function EditarDocumento({ documento, carpetas, cuentas, maxMb, o
       <option value="">Sin carpeta</option>{carpetas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
     </SelectField>
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div><p className="nx-label">Asignado a</p><p className="nx-caption nx-muted">Quita o agrega clientes. Los cambios se aplican al guardar.</p></div>
+      <div><p className="nx-label">Asignado a</p><p className="nx-caption nx-muted">Quita o agrega estudiantes. Los cambios se aplican al guardar.</p></div>
       <div className="nx-picker">{ordenadas.map(c => <PickerRow key={c.id} titulo={nombreCuenta(c)} detalle={c.correo || c.codigo} inicio={<Avatar nombre={nombreCuenta(c)} />}
         seleccionado={marcados.includes(c.id)} onChange={v => setMarcados(m => v ? [...m, c.id] : m.filter(x => x !== c.id))} />)}
-        {!cuentas.length && <p className="nx-body-sm nx-muted" style={{ padding: 12 }}>Aún no hay clientes.</p>}</div>
+        {!cuentas.length && <p className="nx-body-sm nx-muted" style={{ padding: 12 }}>Aún no hay estudiantes.</p>}</div>
     </div>
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div className="nx-auth__row"><div className="nx-section-title"><p className="nx-label">Versiones</p>
-        <p className="nx-caption nx-muted">Vigente: versión {documento.version} · {documento.paginas} páginas. Las anteriores se conservan con las anotaciones de los clientes.</p></div>
+        <p className="nx-caption nx-muted">Vigente: versión {documento.version} · {documento.paginas} páginas. Las anteriores se conservan con las anotaciones de los estudiantes.</p></div>
         <Button variant="secondary" size="sm" icon="upload" disabled={ocupadoTotal} onClick={() => entrada.current.click()}>Subir nueva versión</Button></div>
       {version && <UploadItem archivo={version.archivo} estado={version.estado} progreso={version.progreso} error={version.error} />}
       <ul className="nx-caption nx-muted" style={{ margin: 0, paddingLeft: 18 }}>{documento.versiones.map(v =>

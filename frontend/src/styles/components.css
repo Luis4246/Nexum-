@@ -107,6 +107,10 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 .nx-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .nx-tag--habilitada { background: var(--nx-status-success-bg); color: var(--nx-status-success); }
 .nx-tag--pendiente { background: var(--nx-status-warning-bg); color: var(--nx-status-warning); }
+.nx-tag--alerta { background: var(--nx-status-warning-bg); color: var(--nx-status-warning); flex: none; }
+.nx-tag--alerta::before { display: none; }
+.nx-tag--info { background: var(--nx-status-info-bg); color: var(--nx-status-info); }
+.nx-tag--info::before { display: none; }
 .nx-tag--suspendida { background: var(--nx-status-warning-bg); color: var(--nx-status-warning); }
 .nx-tag--deshabilitada { background: var(--nx-surface-sunken); color: var(--nx-text-secondary); }
 
@@ -206,6 +210,11 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 }
 .nx-doc-card__page i { display: block; height: 4px; border-radius: 2px; background: var(--nx-border-subtle); }
 .nx-doc-card__page i:first-child { height: 6px; background: var(--nx-text-disabled); }
+.nx-doc-card__thumb { position: relative; }
+.nx-doc-card__thumb--img { align-items: stretch; overflow: hidden; }
+.nx-doc-card__img { width: 100%; height: 100%; object-fit: cover; object-position: top; background: var(--nx-papel-pdf); -webkit-user-drag: none; user-select: none; }
+.nx-doc-card__progress { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 0; }
+.nx-doc-card__tag { position: absolute; top: 10px; left: 10px; }
 .nx-doc-card__info { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 16px; }
 .nx-doc-card__name { font: 600 13px/16px var(--nx-font-text); color: var(--nx-text-primary); overflow-wrap: anywhere; }
 
@@ -218,6 +227,8 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 
 /* ---------- C09 · Inline alert ---------- */
 .nx-alert { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 10px; font: 400 14px/20px var(--nx-font-text); }
+.nx-alert--accion { align-items: center; }
+.nx-alert--accion > div { flex: 1; }
 .nx-alert--error { background: var(--nx-status-error-bg); }
 .nx-alert--error > .nx-icon { color: var(--nx-status-error); }
 .nx-alert--warning { background: var(--nx-status-warning-bg); }
@@ -260,6 +271,9 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
   border-radius: var(--nx-radius-sm); background: var(--nx-surface-sunken); color: var(--nx-text-secondary);
 }
 .nx-file-tile--lg { width: 36px; height: 36px; }
+.nx-file-tile--img { overflow: hidden; padding: 0; background: var(--nx-papel-pdf); box-shadow: inset 0 0 0 1px var(--nx-border-subtle); }
+.nx-file-tile--img img { width: 100%; height: 100%; object-fit: cover; object-position: top; -webkit-user-drag: none; }
+.nx-color-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--nx-dot); box-shadow: 0 0 0 1px var(--nx-surface-raised); }
 .nx-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- C10 · Dropzone ---------- */
@@ -328,3 +342,11 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 .nx-logo--claro .nx-logo__word { color: var(--nx-brand-orange); }
 .nx-logo--claro .nx-logo__word > span { color: var(--nx-text-on-inverse); }
 .nx-logo--isotipo.nx-logo--claro .nx-logo__mark { background: var(--nx-text-on-inverse); color: var(--nx-surface-inverse); }
+
+/* Muestras de color (visor y selector de color de carpeta). */
+.nx-swatch { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.nx-swatch i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--nx-border-subtle); }
+.nx-swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--nx-border-focus); }
+.nx-swatch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--nx-border-focus); }
+.nx-color-picker { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
+.nx-color-picker > div { display: flex; flex-wrap: wrap; gap: 4px; }

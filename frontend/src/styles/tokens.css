@@ -64,6 +64,15 @@
   --nx-annotation-sample: rgba(247, 208, 70, 0.45);  /* resaltado de ejemplo en la portada */
   --nx-marca-agua: rgba(43, 27, 17, 0.16);           /* sobre la hoja blanca, igual en ambos modos */
 
+  /* Colores de carpeta (tonos medios, legibles en ambos modos) */
+  --nx-carpeta-naranja: #F2A445;
+  --nx-carpeta-rojo: #E8766E;
+  --nx-carpeta-rosa: #EE91C0;
+  --nx-carpeta-morado: #A78CDB;
+  --nx-carpeta-azul: #72A6EA;
+  --nx-carpeta-verde: #6FC492;
+  --nx-carpeta-gris: #ABA49D;
+
   /* Espaciado */
   --nx-space-4: 4px;
   --nx-space-8: 8px;

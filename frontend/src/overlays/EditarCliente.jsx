@@ -43,16 +43,16 @@ export default function EditarCliente({ cuenta, onClose, onGuardado }) {
     }
   }
 
-  return <Modal as="form" onSubmit={guardar} title="Editar datos del cliente" onClose={ocupado ? undefined : onClose}
+  return <Modal as="form" onSubmit={guardar} title="Editar datos del estudiante" onClose={ocupado ? undefined : onClose}
     footer={<><Button variant="text" onClick={onClose} disabled={ocupado}>Cancelar</Button><Button type="submit" loading={ocupado}>Guardar cambios</Button></>}>
     {error && <InlineAlert type="error">{error}</InlineAlert>}
-    <TextField label="Nombre del cliente" value={form.nombre} onChange={cambiar('nombre')} autoFocus />
+    <TextField label="Nombre del estudiante" value={form.nombre} onChange={cambiar('nombre')} autoFocus />
     <TextField label="Correo electrónico" type="email" value={form.correo} onChange={cambiar('correo')} error={errores.correo}
       help={usaCorreo ? 'Es también el correo con el que inicia sesión.' : undefined} />
     {!usaCorreo && <TextField label="Usuario de acceso" value={form.codigo} onChange={cambiar('codigo')} error={errores.codigo}
       help="Esta cuenta inicia sesión con este usuario. Puedes cambiarlo por su correo." />}
     <div className="nx-section-title"><p className="nx-label">Restablecer contraseña</p>
-      <p className="nx-caption nx-muted">Opcional. Si defines una nueva, entrégasela al cliente; la anterior dejará de funcionar y se cerrarán sus sesiones.</p></div>
+      <p className="nx-caption nx-muted">Opcional. Si defines una nueva, entrégasela al estudiante; la anterior dejará de funcionar y se cerrarán sus sesiones.</p></div>
     <PasswordField label="Nueva contraseña" placeholder="Déjala vacía para mantener la actual" autoComplete="new-password" value={form.clave} onChange={cambiar('clave')} error={errores.clave} />
   </Modal>
 }

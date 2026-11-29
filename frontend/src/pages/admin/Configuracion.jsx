@@ -1,27 +1,29 @@
 import { useState } from 'react'
-import { mensaje } from '../../api'
+import { mensaje, sesion } from '../../api'
 import { Button } from '../../components/Button'
 import { InlineAlert, Spinner } from '../../components/Feedback'
-import { TextField } from '../../components/Field'
+import { SelectField, TextField } from '../../components/Field'
 import { useToast } from '../../components/Toast'
 import useDatos from '../../hooks/useDatos'
-import { guardarParametros, leerAuditoria, leerParametros } from '../../services/cuentas'
+import { guardarParametros, leerAuditoria, leerParametros, listarCuentas } from '../../services/cuentas'
+import { CATEGORIAS, textoEvento } from '../../utils/actividad'
+import { fechaHora, nombreCuenta } from '../../utils/formato'
 
-// Funciones existentes del backend sin pantalla en Figma: parámetros y registro de actividad.
+// Funciones del backend sin pantalla en Figma: parámetros, modo de acceso y registro de actividad.
 // Se presentan con los mismos componentes del diseño.
-const ACCIONES = {
-  login: 'Inicio de sesión', logout: 'Cierre de sesión', 'login.fallido': 'Intento fallido de inicio de sesión', 'login.denegado': 'Acceso denegado',
-  'cuenta.crear': 'Cuenta creada', 'cuenta.editar': 'Datos de cuenta editados', 'cuenta.autorizar': 'Cuenta autorizada', 'cuenta.habilitar': 'Cuenta habilitada',
-  'cuenta.reactivar': 'Acceso reactivado', 'cuenta.suspender': 'Acceso suspendido', 'cuenta.deshabilitar': 'Cuenta deshabilitada', 'cuenta.clave': 'Contraseña restablecida',
-  'cuenta.eliminar': 'Cuenta eliminada', 'documento.subir': 'Documento subido', 'documento.reemplazar': 'Nueva versión de documento', 'documento.editar': 'Documento editado',
-  'documento.eliminar': 'Documento eliminado', 'documento.abrir': 'Documento abierto', 'documentos.asignar': 'Documentos asignados', 'documentos.quitar': 'Asignación quitada',
-  'carpeta.crear': 'Carpeta creada', 'carpeta.editar': 'Carpeta renombrada', 'carpeta.eliminar': 'Carpeta eliminada', 'anotaciones.guardar': 'Anotaciones guardadas',
-  'parametros.actualizar': 'Parámetros actualizados',
-}
+const MODOS = [
+  ['sesion', 'Una sesión a la vez', 'Se puede entrar desde cualquier equipo, pero cada inicio de sesión cierra la sesión anterior. Nadie queda bloqueado y compartir una cuenta se vuelve impráctico.'],
+  ['dispositivo', 'Un dispositivo', 'Cada cuenta queda vinculada al primer navegador con el que entra. Otro navegador es rechazado hasta que liberes el dispositivo desde la ficha del estudiante.'],
+  ['libre', 'Libre', 'Sin restricción. Solo se anota desde qué navegador entra cada estudiante.'],
+]
 
 export default function Configuracion() {
-  const { datos: parametros } = useDatos(leerParametros)
-  const { datos: primeros, error } = useDatos(() => leerAuditoria())
+  const { datos: parametros, recargar: recargarParametros } = useDatos(leerParametros)
+  const { datos: cuentas } = useDatos(listarCuentas)
+  const [filtros, setFiltros] = useState({ categoria: '', actor: '' })
+  const { datos: primeros, error } = useDatos(() => { setMas([]); setFin(false); return leerAuditoria(filtros) }, [filtros.categoria, filtros.actor])
+  const [modo, setModo] = useState(null)
+  const [guardandoModo, setGuardandoModo] = useState(false)
   const [mas, setMas] = useState([])
   const [fin, setFin] = useState(false)
   const [max, setMax] = useState(null)
@@ -30,6 +32,7 @@ export default function Configuracion() {
   const avisar = useToast()
   const eventos = [...(primeros || []), ...mas]
   const valor = max ?? parametros?.max_mb ?? ''
+  const modoActual = modo ?? parametros?.modo_acceso
 
   async function guardar(e) {
     e.preventDefault()
@@ -39,29 +42,57 @@ export default function Configuracion() {
     try { await guardarParametros({ max_mb: n, retencion: parametros.retencion }); avisar('Límite actualizado', `Cada PDF puede pesar hasta ${n} MB.`) }
     catch (err) { setErrorMax(mensaje(err)) } finally { setOcupado(false) }
   }
+  async function guardarModo(e) {
+    e.preventDefault()
+    setGuardandoModo(true)
+    try {
+      const nuevo = await guardarParametros({ max_mb: parametros.max_mb, retencion: parametros.retencion, modo_acceso: modoActual })
+      avisar('Modo de acceso actualizado', MODOS.find(([v]) => v === nuevo.modo_acceso)[1]); setModo(null); recargarParametros()
+    } catch (err) { avisar('No se pudo guardar', mensaje(err), 'error') } finally { setGuardandoModo(false) }
+  }
   async function anteriores() {
-    const lote = await leerAuditoria(eventos.at(-1).id)
+    const lote = await leerAuditoria({ ...filtros, antes: eventos.at(-1).id })
     setMas(m => [...m, ...lote]); if (lote.length < 100) setFin(true)
   }
 
   return <main className="nx-page">
-    <div className="nx-page__title"><h1 className="nx-h1">Configuración</h1><p className="nx-body nx-muted">Parámetros de la plataforma y registro de actividad.</p></div>
+    <div className="nx-page__title"><h1 className="nx-h1">Configuración</h1><p className="nx-body nx-muted">Parámetros de la plataforma, acceso de los estudiantes y registro de actividad.</p></div>
     <form className="nx-card" style={{ maxWidth: 560 }} onSubmit={guardar} noValidate>
       <h2 className="nx-h3">Documentos</h2>
       {parametros ? <TextField label="Tamaño máximo por PDF (MB)" type="number" min="1" max="1024" value={valor} onChange={e => setMax(e.target.value)} error={errorMax}
         help="Se aplica a cada archivo al subirlo o al reemplazar una versión." /> : <Spinner />}
       <Button type="submit" loading={ocupado} style={{ alignSelf: 'flex-start' }}>Guardar</Button>
     </form>
+    <form className="nx-card" style={{ maxWidth: 760 }} onSubmit={guardarModo}>
+      <div className="nx-section-title"><h2 className="nx-h3">Acceso de los estudiantes</h2>
+        <p className="nx-body-sm nx-muted">Modo general para todas las cuentas. Desde la ficha de un estudiante puedes darle un modo propio.</p></div>
+      {parametros ? <fieldset className="nx-option-group" style={{ gridTemplateColumns: '1fr' }}>
+        <legend className="nx-sr-only">Modo de acceso</legend>
+        {MODOS.map(([v, titulo, texto]) => <label key={v} className={'nx-option-card' + (modoActual === v ? ' nx-option-card--checked' : '')}>
+          <input type="radio" name="modo" value={v} checked={modoActual === v} onChange={() => setModo(v)} />
+          <span className="nx-option-card__dot" aria-hidden="true" />
+          <span><span className="nx-label-strong">{titulo}</span><span className="nx-caption nx-muted" style={{ display: 'block' }}>{texto}</span></span>
+        </label>)}
+      </fieldset> : <Spinner />}
+      <Button type="submit" loading={guardandoModo} disabled={!parametros || modoActual === parametros.modo_acceso} style={{ alignSelf: 'flex-start' }}>Guardar modo de acceso</Button>
+    </form>
     <section className="nx-stack">
       <h2 className="nx-h2">Registro de actividad</h2>
+      <div className="nx-filter-row">
+        <div style={{ width: 220 }}><SelectField label="Categoría" hideLabel value={filtros.categoria} onChange={e => setFiltros(f => ({ ...f, categoria: e.target.value }))}>
+          {CATEGORIAS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</SelectField></div>
+        <div style={{ width: 260 }}><SelectField label="Usuario" hideLabel value={filtros.actor} onChange={e => setFiltros(f => ({ ...f, actor: e.target.value }))}>
+          <option value="">Todos los usuarios</option><option value={sesion()?.usuario}>Administrador</option>
+          {(cuentas || []).map(c => <option key={c.id} value={c.codigo}>{nombreCuenta(c)}</option>)}</SelectField></div>
+      </div>
       {error && <InlineAlert type="error">{error}</InlineAlert>}
       {!primeros ? <Spinner /> : <div className="nx-table">
         <div className="nx-event nx-table__row--head" style={{ minHeight: 40, alignItems: 'center' }}><span>Fecha</span><span>Usuario</span><span>Acción</span></div>
         {eventos.map(ev => <div key={ev.id} className="nx-event">
-          <span className="nx-body-sm nx-muted">{new Date(ev.creado_en).toLocaleString('es-CL')}</span>
+          <span className="nx-body-sm nx-muted">{fechaHora(ev.creado_en)}</span>
           <span className="nx-body-sm nx-ellipsis">{ev.actor}</span>
-          <span className="nx-body-sm">{ACCIONES[ev.accion] || ev.accion}{ev.detalle?.motivo ? ` (${ev.detalle.motivo})` : ''}</span></div>)}
-        {!eventos.length && <p className="nx-body-sm nx-muted" style={{ padding: 20 }}>Aún no hay actividad registrada.</p>}
+          <span className="nx-body-sm">{textoEvento(ev)}</span></div>)}
+        {!eventos.length && <p className="nx-body-sm nx-muted" style={{ padding: 20 }}>{filtros.categoria || filtros.actor ? 'No hay actividad con estos filtros.' : 'Aún no hay actividad registrada.'}</p>}
       </div>}
       {primeros?.length >= 100 && !fin && <Button variant="secondary" style={{ alignSelf: 'flex-start' }} onClick={anteriores}>Ver actividad anterior</Button>}
     </section>

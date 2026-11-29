@@ -12,3 +12,8 @@ export const anotaciones = (id, version) =>
 // Guardado del editor: crea y elimina en una sola operación; si algo falla, no se aplica nada.
 export const guardarAnotaciones = (id, version, crear, eliminar) =>
   api.post(`biblioteca/${id}/destacados/lote/`, { version_documento: version, crear, eliminar }).then(r => r.data)
+
+// Página que el estudiante está leyendo; al llegar a la última, el documento queda terminado.
+export const registrarLectura = (id, pagina) => api.put(`biblioteca/${id}/lectura/`, { pagina }).then(r => r.data)
+export const miProgreso = () => api.get('biblioteca/progreso/').then(r => r.data)
+export const avisosActivos = () => api.get('biblioteca/avisos/').then(r => r.data)

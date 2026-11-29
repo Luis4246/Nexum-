@@ -15,9 +15,10 @@ export function StatusTag({ estado }) {
 // C09 · Inline alert: Error, Warning, Success (e Info para avisos neutros).
 const ICONO_ALERTA = { error: 'circle-alert', warning: 'lock', success: 'circle-check', info: 'info' }
 
-export function InlineAlert({ type = 'info', icon, children, role }) {
-  return <div className={'nx-alert nx-alert--' + type} role={role || (type === 'error' ? 'alert' : 'status')}>
-    <Icon name={icon || ICONO_ALERTA[type]} size={20} /><div>{children}</div>
+// «action» va al final de la alerta (por ejemplo, un botón de texto «Revisar»).
+export function InlineAlert({ type = 'info', icon, children, role, action }) {
+  return <div className={'nx-alert nx-alert--' + type + (action ? ' nx-alert--accion' : '')} role={role || (type === 'error' ? 'alert' : 'status')}>
+    <Icon name={icon || ICONO_ALERTA[type]} size={20} /><div>{children}</div>{action}
   </div>
 }
 

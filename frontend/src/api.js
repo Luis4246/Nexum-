@@ -12,7 +12,9 @@ export function guardarSesion(datos, recordar) {
   sessionStorage.removeItem('sesion'); localStorage.removeItem('sesion')
   destino.setItem('sesion', JSON.stringify(datos))
 }
-export function terminar() {
+// motivo «expirada»: la sesión se cerró sola (venció o se inició sesión en otro equipo). La pantalla de ingreso lo explica.
+export function terminar(motivo) {
+  if (motivo) sessionStorage.setItem('nx-salida', motivo)
   sessionStorage.removeItem('sesion')
   localStorage.removeItem('sesion')
   window.dispatchEvent(new Event('salir'))
@@ -35,7 +37,7 @@ api.interceptors.response.use(res => res, async error => {
     guardarSesion({ ...actual, access: data.access })
     return api(config)
   } catch (fallo) {
-    if (sesion()?.refresh === actual.refresh) terminar()
+    if (sesion()?.refresh === actual.refresh) terminar('expirada')
     throw fallo
   }
 })

@@ -7,6 +7,7 @@ import { InlineAlert } from '../components/Feedback'
 import { SearchField, SelectField } from '../components/Field'
 import { Avatar } from '../components/Library'
 import { Modal } from '../components/Overlay'
+import { miniaturaDeArchivo } from '../pdf'
 import { asignar, subirDocumento } from '../services/documentos'
 import { nombreCuenta, plural } from '../utils/formato'
 
@@ -35,7 +36,8 @@ export default function SubirDocumentos({ iniciales = [], carpetas, cuentas, max
     for (const item of pendientes) {
       actualizar(item.clave, { estado: 'subiendo', progreso: 0 })
       try {
-        const doc = await subirDocumento(item.archivo, { carpeta, alAvanzar: p => actualizar(item.clave, { progreso: p }) })
+        const miniatura = await miniaturaDeArchivo(item.archivo)
+        const doc = await subirDocumento(item.archivo, { carpeta, miniatura, alAvanzar: p => actualizar(item.clave, { progreso: p }) })
         actualizar(item.clave, { estado: 'listo', doc }); subidos.push(doc)
       } catch (e) { fallidos++; actualizar(item.clave, { estado: 'error', error: mensaje(e) }) }
     }
@@ -52,13 +54,13 @@ export default function SubirDocumentos({ iniciales = [], carpetas, cuentas, max
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center', padding: '8px 0' }}>
       <span className="nx-auth__icon" style={{ background: 'var(--nx-status-success-bg)', color: 'var(--nx-status-success)' }}><Icon name="circle-check" size={24} /></span>
       <p className="nx-h3">{plural(resultado.cantidad, 'documento subido', 'documentos subidos')}{resultado.carpeta ? ` a «${resultado.carpeta}»` : ''}</p>
-      <p className="nx-body-sm nx-muted">{resultado.clientes.length ? `Ya están disponibles para ${lista(resultado.clientes)}.` : 'Todavía no están asignados a ningún cliente.'}</p>
+      <p className="nx-body-sm nx-muted">{resultado.clientes.length ? `Ya están disponibles para ${lista(resultado.clientes)}.` : 'Todavía no están asignados a ningún estudiante.'}</p>
     </div>
   </Modal>
 
   const subiendo = fase === 'subiendo'
   return <Modal title="Subir documentos" onClose={subiendo ? undefined : onClose} closeOnBackdrop={!subiendo} size="lg"
-    footerInfo={subiendo ? 'No cierres esta ventana hasta que termine la carga.' : `${plural(pendientes.length, 'archivo', 'archivos')} · ${plural(elegidos.length, 'cliente', 'clientes')}`}
+    footerInfo={subiendo ? 'No cierres esta ventana hasta que termine la carga.' : `${plural(pendientes.length, 'archivo', 'archivos')} · ${plural(elegidos.length, 'cliente', 'estudiantes')}`}
     footer={<><Button variant="text" onClick={onClose} disabled={subiendo}>Cancelar</Button>
       <Button icon="upload" loading={subiendo} disabled={!pendientes.length} onClick={subir}>{subiendo ? 'Subiendo…' : `Subir ${plural(pendientes.length, 'archivo', 'archivos')}`}</Button></>}>
     {error && <InlineAlert type="error">{error}</InlineAlert>}
@@ -70,12 +72,12 @@ export default function SubirDocumentos({ iniciales = [], carpetas, cuentas, max
       <option value="">Sin carpeta</option>{carpetas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
     </SelectField>
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div><p className="nx-label">Asignar a clientes</p><p className="nx-caption nx-muted">Solo los clientes seleccionados verán estos documentos.</p></div>
-      <SearchField label="Buscar clientes" placeholder="Buscar clientes" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+      <div><p className="nx-label">Asignar a estudiantes</p><p className="nx-caption nx-muted">Solo los estudiantes seleccionados verán estos documentos.</p></div>
+      <SearchField label="Buscar estudiantes" placeholder="Buscar estudiantes" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
       <div className="nx-picker">{visibles.map(c => <PickerRow key={c.id} titulo={nombreCuenta(c)} detalle={c.correo || c.codigo}
         inicio={<Avatar nombre={nombreCuenta(c)} />} seleccionado={elegidos.includes(c.id)}
         onChange={v => setElegidos(e => v ? [...e, c.id] : e.filter(x => x !== c.id))} />)}
-        {!visibles.length && <p className="nx-body-sm nx-muted" style={{ padding: 12 }}>{cuentas.length ? 'Ningún cliente coincide con la búsqueda.' : 'Aún no hay clientes. Puedes asignar los documentos más tarde.'}</p>}</div>
+        {!visibles.length && <p className="nx-body-sm nx-muted" style={{ padding: 12 }}>{cuentas.length ? 'Ningún estudiante coincide con la búsqueda.' : 'Aún no hay estudiantes. Puedes asignar los documentos más tarde.'}</p>}</div>
     </div>
   </Modal>
 }

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import Icon from './Icon'
 
 // C03 · Input: Type (default, icon, password) × State (default, focus, error, disabled).
@@ -29,8 +29,22 @@ export function SearchField({ label = 'Buscar', ...props }) {
   return <TextField label={label} hideLabel icon="search" type="search" {...props} />
 }
 
-export function PasswordField({ label = 'Contraseña', error, help, disabled, ...props }) {
+// Contraseña segura y fácil de dictar: tres bloques de 4 caracteres sin símbolos ambiguos (0/O, 1/l/I),
+// con al menos una mayúscula, una minúscula y un número. Se genera con el azar criptográfico del navegador.
+export function generarClave() {
+  const grupos = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789']
+  const todos = grupos.join('')
+  const azar = n => crypto.getRandomValues(new Uint32Array(1))[0] % n
+  for (;;) {
+    const c = Array.from({ length: 12 }, () => todos[azar(todos.length)])
+    if (grupos.every(g => c.some(x => g.includes(x)))) return [c.slice(0, 4), c.slice(4, 8), c.slice(8)].map(b => b.join('')).join('-')
+  }
+}
+
+// «mostrar» fuerza a ver la contraseña (por ejemplo, después de generarla).
+export function PasswordField({ label = 'Contraseña', error, help, disabled, mostrar, ...props }) {
   const [visible, setVisible] = useState(false)
+  useEffect(() => { if (mostrar) setVisible(true) }, [mostrar])
   return <Field label={label} error={error} help={help} disabled={disabled} id={props.id}>
     {(id, ayuda) => <>
       <input id={id} type={visible ? 'text' : 'password'} disabled={disabled} aria-invalid={!!error || undefined}

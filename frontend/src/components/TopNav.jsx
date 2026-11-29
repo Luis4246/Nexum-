@@ -8,7 +8,7 @@ import { TEMAS, useTema } from '../utils/tema'
 
 // C06 · Top nav, distinta por rol. Sin barra lateral.
 const ENLACES = {
-  admin: [['Inicio', '/admin'], ['Documentos', '/admin/documentos'], ['Clientes', '/admin/clientes'], ['Configuración', '/admin/configuracion']],
+  admin: [['Inicio', '/admin'], ['Documentos', '/admin/documentos'], ['Estudiantes', '/admin/estudiantes'], ['Configuración', '/admin/configuracion']],
   cliente: [['Mis documentos', '/biblioteca']],
 }
 

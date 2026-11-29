@@ -5,9 +5,9 @@ import { CORREO_CONTACTO } from '../../config'
 import { navigate } from '../../router'
 
 const FUNCIONES = [
-  ['upload', 'El administrador sube y organiza', 'Carga los PDF en una biblioteca central, los ordena en carpetas y decide qué documentos ve cada cliente.'],
-  ['users', 'Cuentas creadas por el administrador', 'Cada cliente recibe un correo y una contraseña. El administrador autoriza, suspende o deshabilita el acceso cuando lo necesita.'],
-  ['highlighter', 'El cliente trabaja sobre el PDF', 'Resalta, subraya, dibuja y escribe. Sus anotaciones se guardan en su propia capa.'],
+  ['upload', 'El administrador sube y organiza', 'Carga los PDF en una biblioteca central, los ordena en carpetas y decide qué documentos ve cada estudiante.'],
+  ['users', 'Cuentas creadas por el administrador', 'Cada estudiante recibe un correo y una contraseña. El administrador autoriza, suspende o deshabilita el acceso cuando lo necesita.'],
+  ['highlighter', 'El estudiante trabaja sobre el PDF', 'Resalta, subraya, dibuja y escribe. Sus anotaciones se guardan en su propia capa.'],
 ]
 const HERRAMIENTAS = [['highlighter', 'Resaltar'], ['underline', 'Subrayar'], ['brush', 'Dibujo libre'], ['pencil', 'Lápiz'],
   ['type', 'Texto'], ['eraser', 'Borrador'], ['undo-2', 'Deshacer y rehacer'], ['save', 'Guardar cambios']]
@@ -47,7 +47,7 @@ export default function Landing() {
             <p>El presupuesto ejecutado al cierre del período fue de 41,2 millones de pesos, equivalente <mark>al 68 % del monto aprobado.</mark> La diferencia responde a la postergación de la compra de licencias, que se trasladó al siguiente trimestre.</p>
             <b>2. Hitos alcanzados</b>
             <p>Se completó la revisión de contratos con proveedores y se estandarizaron los formatos de entrega. Los equipos reportan una reducción del tiempo de búsqueda de documentos cercana al 30 %, medida durante las últimas seis semanas.</p>
-            <p>También se definió un responsable por área para validar los documentos antes de compartirlos con clientes externos, lo que redujo las correcciones posteriores.</p>
+            <p>También se definió un responsable por área para validar los documentos antes de compartirlos con otros equipos, lo que redujo las correcciones posteriores.</p>
             <b>3. Próximos pasos</b>
             <p>Para el cierre del año se espera terminar la migración, capacitar a los equipos restantes y definir el procedimiento de respaldo mensual.</p>
           </div>
@@ -56,7 +56,7 @@ export default function Landing() {
       </section>
       <section id="funciones" className="nx-section nx-section--raised">
         <div className="nx-section__head"><h2 className="nx-h1">Cómo funciona</h2>
-          <p className="nx-body nx-muted">Dos roles con espacios distintos. El administrador prepara; el cliente trabaja.</p></div>
+          <p className="nx-body nx-muted">Dos roles con espacios distintos. El administrador prepara; el estudiante trabaja.</p></div>
         <div className="nx-features">{FUNCIONES.map(([icono, titulo, texto]) => <div key={titulo} className="nx-feature">
           <span className="nx-feature__icon"><Icon name={icono} size={24} /></span>
           <h3 className="nx-h3">{titulo}</h3><p className="nx-body-sm nx-muted">{texto}</p></div>)}</div>

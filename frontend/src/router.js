@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-// Enrutador mínimo basado en el hash (#/admin/clientes/12?x=1). Permite usar Atrás y compartir direcciones
+// Enrutador mínimo basado en el hash (#/admin/estudiantes/12?x=1). Permite usar Atrás y compartir direcciones
 // sin agregar una dependencia.
 function leer() {
   const [ruta, consulta = ''] = (location.hash.replace(/^#/, '') || '/').split('?')
@@ -30,7 +30,7 @@ export function useRoute() {
   return ruta
 }
 
-// Compara una ruta con un patrón como '/admin/clientes/:id' y devuelve sus parámetros o null.
+// Compara una ruta con un patrón como '/admin/estudiantes/:id' y devuelve sus parámetros o null.
 export function match(patron, path) {
   const a = patron.split('/'), b = path.split('/')
   if (a.length !== b.length) return null

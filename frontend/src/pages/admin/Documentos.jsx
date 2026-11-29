@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button, IconButton } from '../../components/Button'
 import { EmptyState, InlineAlert, Spinner } from '../../components/Feedback'
 import { SearchField, SelectField } from '../../components/Field'
@@ -7,7 +7,7 @@ import { Menu } from '../../components/Menu'
 import { useToast } from '../../components/Toast'
 import useDatos from '../../hooks/useDatos'
 import { leerParametros } from '../../services/cuentas'
-import { eliminarCarpeta, eliminarDocumento } from '../../services/documentos'
+import { completarMiniaturas, eliminarCarpeta, eliminarDocumento } from '../../services/documentos'
 import { plural } from '../../utils/formato'
 import Confirmar from '../../overlays/Confirmar'
 import EditarDocumento from '../../overlays/EditarDocumento'
@@ -28,6 +28,13 @@ export default function Documentos() {
   const [orden, setOrden] = useState('recientes')
   const [overlay, setOverlay] = useState(null)
   const avisar = useToast()
+  // Portadas que faltan: se generan en este navegador y se guardan; al terminar se recarga la lista.
+  useEffect(() => {
+    if (!datos) return
+    let activo = true
+    completarMiniaturas(datos.documentos).then(n => { if (activo && n) recargar() })
+    return () => { activo = false }
+  }, [datos])
   const visibles = useMemo(() => datos ? datos.documentos.filter(d => (carpeta === null || d.carpeta?.id === carpeta)
     && d.titulo.toLowerCase().includes(busqueda.toLowerCase())).sort(ORDENES[orden][1]) : [], [datos, carpeta, busqueda, orden])
   if (!datos) return error ? <div className="nx-page"><InlineAlert type="error">{error}</InlineAlert></div> : <Spinner />
@@ -48,7 +55,7 @@ export default function Documentos() {
     </div>
     {(carpetas.length > 0) && <FolderTabs carpetas={conteo} actual={carpeta} onChange={setCarpeta} total={documentos.length}
       extra={actual && <Menu label={'Acciones de la carpeta ' + actual.nombre} items={[
-        { label: 'Renombrar carpeta', icon: 'square-pen', onSelect: () => setOverlay({ tipo: 'carpeta', carpeta: actual }) },
+        { label: 'Editar carpeta', icon: 'square-pen', onSelect: () => setOverlay({ tipo: 'carpeta', carpeta: actual }) },
         { label: 'Eliminar carpeta', icon: 'trash-2', danger: true, onSelect: () => setOverlay({ tipo: 'borrarCarpeta', carpeta: actual }) }]}
         trigger={p => <IconButton icon="ellipsis" size="sm" label={'Acciones de la carpeta ' + actual.nombre} tooltip={false} {...p} />} />} />}
     <div className="nx-search-row">
@@ -65,15 +72,15 @@ export default function Documentos() {
     {overlay?.tipo === 'subir' && <SubirDocumentos carpetas={carpetas} cuentas={cuentas} maxMb={parametros.max_mb} carpetaInicial={carpeta || ''}
       onClose={() => { cerrar(); recargar() }} onListo={() => { cerrar(); recargar() }} />}
     {overlay?.tipo === 'carpeta' && <CarpetaForm carpeta={overlay.carpeta} onClose={cerrar}
-      onGuardada={c => { cerrar(); avisar(overlay.carpeta ? 'Carpeta renombrada' : 'Carpeta creada', c.nombre); recargar() }} />}
+      onGuardada={c => { cerrar(); avisar(overlay.carpeta ? 'Carpeta actualizada' : 'Carpeta creada', c.nombre); recargar() }} />}
     {overlay?.tipo === 'borrarCarpeta' && <Confirmar titulo={`Eliminar la carpeta «${overlay.carpeta.nombre}»`} confirmar="Eliminar carpeta" onClose={cerrar}
       onConfirm={async () => { await eliminarCarpeta(overlay.carpeta.id); cerrar(); setCarpeta(null); avisar('Carpeta eliminada', 'Sus documentos quedaron sin carpeta.'); recargar() }}>
-      Los documentos de esta carpeta no se eliminan: quedan sin carpeta y siguen asignados a los mismos clientes.</Confirmar>}
+      Los documentos de esta carpeta no se eliminan: quedan sin carpeta y siguen asignados a los mismos estudiantes.</Confirmar>}
     {editando && <EditarDocumento documento={editando} carpetas={carpetas} cuentas={cuentas} maxMb={parametros.max_mb} onClose={cerrar}
       onGuardado={({ cerrar: c = true } = {}) => { if (c) { cerrar(); avisar('Documento actualizado') } else avisar('Nueva versión subida', 'La versión anterior se conserva con sus anotaciones.'); recargar() }} />}
     {overlay?.tipo === 'eliminar' && <Confirmar titulo={`Eliminar «${overlay.doc.titulo}»`} confirmar="Eliminar" onClose={cerrar}
       onConfirm={async () => { await eliminarDocumento(overlay.doc.id); cerrar(); avisar('Documento eliminado'); recargar() }}>
-      El documento y todas sus versiones se quitarán de la biblioteca de {overlay.doc.cuentas.length === 1 ? 'su cliente asignado' : `los ${overlay.doc.cuentas.length} clientes asignados`}, junto con sus anotaciones. Esta acción no se puede deshacer.
+      El documento y todas sus versiones se quitarán de la biblioteca de {overlay.doc.cuentas.length === 1 ? 'su estudiante asignado' : `los ${overlay.doc.cuentas.length} estudiantes asignados`}, junto con sus anotaciones. Esta acción no se puede deshacer.
     </Confirmar>}
   </main>
 }

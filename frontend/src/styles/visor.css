@@ -26,9 +26,6 @@
 .nx-toolbar { gap: 2px; padding: 6px; }
 .nx-toolbar__divider { width: 1px; height: 24px; margin: 0 4px; background: var(--nx-border-subtle); }
 .nx-tool-options { gap: 8px; padding: 6px 12px; }
-.nx-swatch { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.nx-swatch i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--nx-border-subtle); }
-.nx-swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--nx-border-focus); }
 .nx-thickness { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
 .nx-thickness i { border-radius: 50%; background: var(--nx-text-primary); }
 .nx-thickness[aria-pressed="true"] { background: var(--nx-surface-pressed); }

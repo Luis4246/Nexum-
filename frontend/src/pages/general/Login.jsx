@@ -1,4 +1,12 @@
 import { useState } from 'react'
+
+// Mensaje cuando la sesión se cerró sola: venció o se inició sesión con la misma cuenta en otro equipo.
+function avisoDeSalida() {
+  try {
+    const motivo = sessionStorage.getItem('nx-salida'); sessionStorage.removeItem('nx-salida')
+    return motivo === 'expirada' ? { tipo: 'info', texto: 'Tu sesión se cerró. Vuelve a iniciar sesión. Si no la cerraste tú, puede que se haya iniciado sesión con tu cuenta en otro equipo.' } : null
+  } catch { return null }
+}
 import { mensaje } from '../../api'
 import { Button } from '../../components/Button'
 import { Checkbox } from '../../components/Choice'
@@ -9,11 +17,11 @@ import { iniciarSesion } from '../../services/sesion'
 import AuthLayout from './AuthLayout'
 
 // G-02 · Iniciar sesión. Estados: por defecto, campos vacíos, ingresando, credenciales incorrectas y acceso
-// suspendido o deshabilitado. Una cuenta pendiente lleva a G-04.
+// suspendido, deshabilitado o vinculado a otro dispositivo. Una cuenta pendiente lleva a G-04.
 export default function Login({ alEntrar }) {
   const [datos, setDatos] = useState({ usuario: '', clave: '', recordar: false })
   const [errores, setErrores] = useState({})
-  const [aviso, setAviso] = useState(null)
+  const [aviso, setAviso] = useState(avisoDeSalida)
   const [enviando, setEnviando] = useState(false)
 
   async function enviar(e) {
@@ -45,7 +53,7 @@ export default function Login({ alEntrar }) {
         <p className="nx-body-sm nx-muted">Ingresa con el correo y la contraseña que te entregó tu administrador.</p>
       </div>
       {aviso && <InlineAlert type={aviso.tipo}>{aviso.texto}</InlineAlert>}
-      <TextField label="Correo electrónico" placeholder="nombre@empresa.cl" autoComplete="username" autoFocus
+      <TextField label="Correo electrónico" placeholder="nombre@correo.com" autoComplete="username" autoFocus
         value={datos.usuario} onChange={cambiar('usuario')} error={errores.usuario} />
       <PasswordField label="Contraseña" placeholder="Tu contraseña" autoComplete="current-password"
         value={datos.clave} onChange={cambiar('clave')} error={errores.clave} />

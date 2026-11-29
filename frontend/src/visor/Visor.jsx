@@ -10,7 +10,7 @@ import { EmptyState, InlineAlert, Spinner } from '../components/Feedback'
 import { Menu } from '../components/Menu'
 import { Modal } from '../components/Overlay'
 import { navigate } from '../router'
-import { anotaciones as leerAnotaciones, contenido, guardarAnotaciones, miBiblioteca } from '../services/biblioteca'
+import { anotaciones as leerAnotaciones, contenido, guardarAnotaciones, miBiblioteca, registrarLectura } from '../services/biblioteca'
 import { fecha, plural } from '../utils/formato'
 import Pagina from './Pagina'
 import Temario from './Temario'
@@ -27,7 +27,7 @@ const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2]
 const ESTADO_GUARDADO = { guardado: ['Guardado', 'circle-check'], pendiente: ['Cambios sin guardar'], guardando: ['Guardando…'], error: ['No se pudo guardar', 'circle-alert'] }
 
 // C-12 · Visor y editor PDF del cliente. Las anotaciones se acumulan en el navegador y se envían juntas al guardar.
-export default function Visor({ id, version: versionPedida, usuario }) {
+export default function Visor({ id, version: versionPedida, usuario, paginaInicial }) {
   const [doc, setDoc] = useState(null)
   const [pdf, setPdf] = useState(null)
   const [error, setError] = useState('')
@@ -98,9 +98,31 @@ export default function Visor({ id, version: versionPedida, usuario }) {
     }
   }
 
+  // Abre en la página pedida (?pagina=, por ejemplo desde «Continuar leyendo») cuando las páginas ya están en la columna.
+  const salto = useRef(null)
+  useEffect(() => {
+    if (!pdf || !salto.current) return
+    const numero = Math.min(Math.max(1, salto.current), pdf.numPages)
+    salto.current = null
+    const t = setTimeout(() => desplazar(numero), 50)
+    return () => clearTimeout(t)
+  }, [pdf])
+
+  // Avance de lectura: la página actual se informa al servidor un momento después de llegar a ella.
+  // Solo cuando el estudiante se mueve, para que abrir el documento no borre la página a la que había llegado.
+  const movido = useRef(false)
+  useEffect(() => { movido.current = false }, [pdf])
+
   const vigente = doc?.version
   const numeroVersion = versionPedida || vigente
   const editable = !!doc && numeroVersion === vigente
+  useEffect(() => {
+    if (!pdf || !editable) return
+    if (!movido.current && pagina === (paginaInicial || 1)) return
+    movido.current = true
+    const t = setTimeout(() => registrarLectura(id, pagina).catch(() => { /* el avance no es crítico */ }), 1500)
+    return () => clearTimeout(t)
+  }, [pagina, pdf, editable])
   const sucio = nuevas.length > 0 || borradas.length > 0
   const informar = useCallback(m => setError(m), [])
 
@@ -120,7 +142,7 @@ export default function Visor({ id, version: versionPedida, usuario }) {
       tarea = getDocument({ data: new Uint8Array(archivo), isEvalSupported: false, cMapUrl: recursos + 'cmaps/', cMapPacked: true,
         standardFontDataUrl: recursos + 'standard_fonts/', wasmUrl: recursos + 'wasm/', iccUrl: recursos + 'iccs/' })
       const cargado = await tarea.promise
-      if (vigenteCarga) { setDoc(meta); setGuardadas(marcas); setPdf(cargado) }
+      if (vigenteCarga) { setDoc(meta); setGuardadas(marcas); setPdf(cargado); salto.current = paginaInicial }
     }
     cargar().catch(e => { if (vigenteCarga) setError(e.response?.status === 404 ? 'Esta versión del documento no está disponible.' : mensaje(e)) })
     return () => { vigenteCarga = false; tarea?.destroy() }
