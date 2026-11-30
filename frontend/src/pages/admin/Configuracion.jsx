@@ -22,8 +22,10 @@ const MODOS = [
 export default function Configuracion() {
   const { datos: parametros, recargar: recargarParametros } = useDatos(leerParametros)
   const { datos: cuentas } = useDatos(listarCuentas)
-  const [filtros, setFiltros] = useState({ categoria: '', actor: '' })
-  const { datos: primeros, error } = useDatos(() => { setMas([]); setFin(false); return leerAuditoria(filtros) }, [filtros.categoria, filtros.actor])
+  // persona: '' (estudiantes y administrador), 'estudiantes' (solo cuentas de estudiantes) o el usuario de una cuenta.
+  const [filtros, setFiltros] = useState({ categoria: '', persona: '' })
+  const consulta = f => ({ categoria: f.categoria, ...(f.persona === 'estudiantes' ? { grupo: 'estudiantes' } : { actor: f.persona }) })
+  const { datos: primeros, error } = useDatos(() => { setMas([]); setFin(false); return leerAuditoria(consulta(filtros)) }, [filtros.categoria, filtros.persona])
   const [modo, setModo] = useState(null)
   const [guardandoModo, setGuardandoModo] = useState(false)
   const [mas, setMas] = useState([])
@@ -54,12 +56,12 @@ export default function Configuracion() {
     } catch (err) { avisar('No se pudo guardar', mensaje(err), 'error') } finally { setGuardandoModo(false) }
   }
   async function anteriores() {
-    const lote = await leerAuditoria({ ...filtros, antes: eventos.at(-1).id })
+    const lote = await leerAuditoria({ ...consulta(filtros), antes: eventos.at(-1).id })
     setMas(m => [...m, ...lote]); if (lote.length < 100) setFin(true)
   }
 
   return <main className="nx-page">
-    <div className="nx-page__title"><h1 className="nx-h1">Configuración</h1><p className="nx-body nx-muted">Apariencia, parámetros de la plataforma, acceso de los estudiantes y registro de actividad.</p></div>
+    <div className="nx-page__title"><h1 className="nx-h1">Ajustes de tu biblioteca</h1><p className="nx-body nx-muted">Apariencia, acceso de tus estudiantes y actividad reciente.</p></div>
     <section className="nx-card" style={{ maxWidth: 760 }}>
       <div className="nx-section-title"><h2 className="nx-h3">Apariencia</h2>
         <p className="nx-body-sm nx-muted">Se guarda en este navegador. También puedes cambiarlo desde el menú de tu perfil.</p></div>
@@ -93,12 +95,17 @@ export default function Configuracion() {
     </form>
     <section className="nx-stack">
       <h2 className="nx-h2">Registro de actividad</h2>
-      <div className="nx-filter-row">
-        <div style={{ width: 220 }}><SelectField label="Categoría" hideLabel value={filtros.categoria} onChange={e => setFiltros(f => ({ ...f, categoria: e.target.value }))}>
-          {CATEGORIAS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</SelectField></div>
-        <div style={{ width: 260 }}><SelectField label="Usuario" hideLabel value={filtros.actor} onChange={e => setFiltros(f => ({ ...f, actor: e.target.value }))}>
-          <option value="">Todos los usuarios</option><option value={sesion()?.usuario}>Administrador</option>
-          {(cuentas || []).map(c => <option key={c.id} value={c.codigo}>{nombreCuenta(c)}</option>)}</SelectField></div>
+      <div className="nx-stack" style={{ gap: 12 }}>
+        <div className="nx-folder-tabs nx-chips" role="toolbar" aria-label="Filtrar actividad por categoría">
+          {CATEGORIAS.map(([v, texto]) => <button key={v} type="button" className="nx-folder-tab" aria-pressed={filtros.categoria === v}
+            onClick={() => setFiltros(f => ({ ...f, categoria: v }))}>{texto}</button>)}
+        </div>
+        <div style={{ width: 280 }}><SelectField label="Persona" hideLabel value={filtros.persona} onChange={e => setFiltros(f => ({ ...f, persona: e.target.value }))}>
+          <option value="">Estudiantes y administrador</option>
+          <option value="estudiantes">Todos los estudiantes</option>
+          <option value={sesion()?.usuario}>Administrador</option>
+          {!!cuentas?.length && <optgroup label="Estudiantes">{cuentas.map(c => <option key={c.id} value={c.codigo}>{nombreCuenta(c)}</option>)}</optgroup>}
+        </SelectField></div>
       </div>
       {error && <InlineAlert type="error">{error}</InlineAlert>}
       {!primeros ? <Spinner /> : <div className="nx-table">
@@ -107,7 +114,7 @@ export default function Configuracion() {
           <span className="nx-body-sm nx-muted">{fechaHora(ev.creado_en)}</span>
           <span className="nx-body-sm nx-ellipsis">{ev.actor}</span>
           <span className="nx-body-sm">{textoEvento(ev)}</span></div>)}
-        {!eventos.length && <p className="nx-body-sm nx-muted" style={{ padding: 20 }}>{filtros.categoria || filtros.actor ? 'No hay actividad con estos filtros.' : 'Aún no hay actividad registrada.'}</p>}
+        {!eventos.length && <p className="nx-body-sm nx-muted" style={{ padding: 20 }}>{filtros.categoria || filtros.persona ? 'No hay actividad con estos filtros.' : 'Aún no hay actividad registrada.'}</p>}
       </div>}
       {primeros?.length >= 100 && !fin && <Button variant="secondary" style={{ alignSelf: 'flex-start' }} onClick={anteriores}>Ver actividad anterior</Button>}
     </section>

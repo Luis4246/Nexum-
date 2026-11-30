@@ -477,6 +477,11 @@ class FlujoLocal(APITestCase):
         self.pedir(self.client, "get", "auditoria/?categoria=inventada", status=400)
         actores = {e["actor"] for e in self.pedir(self.client, "get", f"auditoria/?actor={self.cuenta['codigo']}")}
         self.assertEqual(actores, {self.cuenta["codigo"]})
+        de_estudiantes = self.pedir(self.client, "get", "auditoria/?grupo=estudiantes")
+        self.assertTrue(de_estudiantes)
+        self.assertNotIn(self.admin.username, {e["actor"] for e in de_estudiantes})
+        self.assertIn(self.cuenta["codigo"], {e["actor"] for e in de_estudiantes})
+        self.pedir(self.client, "get", "auditoria/?grupo=inventado", status=400)
 
     def test_miniatura_vista_previa_resumen_y_actividad(self):
         self.habilitar()

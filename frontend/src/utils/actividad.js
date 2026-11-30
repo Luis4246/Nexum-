@@ -12,11 +12,11 @@ export const ACCIONES = {
   'carpeta.crear': 'Carpeta creada', 'carpeta.editar': 'Carpeta editada', 'carpeta.eliminar': 'Carpeta eliminada',
   'anotaciones.guardar': 'Anotaciones guardadas', 'destacado.post': 'Anotación creada', 'destacado.patch': 'Anotación editada', 'destacado.delete': 'Anotación eliminada',
   'marcador.poner': 'Página marcada', 'marcador.quitar': 'Marcador quitado',
-  'parametros.actualizar': 'Configuración actualizada', 'aviso.crear': 'Aviso creado', 'aviso.editar': 'Aviso editado', 'aviso.eliminar': 'Aviso eliminado',
+  'parametros.actualizar': 'Ajustes actualizados', 'aviso.crear': 'Aviso creado', 'aviso.editar': 'Aviso editado', 'aviso.eliminar': 'Aviso eliminado',
 }
 
 export const CATEGORIAS = [['', 'Toda la actividad'], ['sesiones', 'Sesiones'], ['cuentas', 'Cuentas'], ['documentos', 'Documentos'],
-  ['anotaciones', 'Anotaciones'], ['configuracion', 'Configuración'], ['avisos', 'Avisos']]
+  ['anotaciones', 'Anotaciones'], ['configuracion', 'Ajustes'], ['avisos', 'Avisos']]
 
 const MOTIVOS = { pendiente: 'cuenta pendiente', suspendida: 'cuenta suspendida', deshabilitada: 'cuenta deshabilitada', otro_dispositivo: 'otro dispositivo' }
 

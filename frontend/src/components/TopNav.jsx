@@ -18,7 +18,7 @@ export default function TopNav({ rol, nombre, actual, onSalir, onCrearCuenta, pe
   const activo = ruta => ruta === actual || (ruta !== '/admin' && actual.startsWith(ruta + '/'))
   const temas = TEMAS.map(([valor, texto, icono]) => ({ label: valor === 'sistema' ? 'Tema del sistema' : 'Tema ' + texto.toLowerCase(), icon: icono, checked: tema === valor, onSelect: () => elegirTema(valor) }))
   const cuenta = rol === 'admin'
-    ? [{ label: 'Configuración', icon: 'settings', onSelect: () => navigate('/admin/configuracion') }, 'divider', ...temas, 'divider', { label: 'Cerrar sesión', icon: 'log-out', onSelect: onSalir }]
+    ? [{ label: 'Ajustes', icon: 'settings', onSelect: () => navigate('/admin/configuracion') }, 'divider', ...temas, 'divider', { label: 'Cerrar sesión', icon: 'log-out', onSelect: onSalir }]
     : [{ label: 'Perfil', icon: 'user', onSelect: () => navigate('/perfil') }, 'divider', ...temas, 'divider', { label: 'Cerrar sesión', icon: 'log-out', onSelect: onSalir }]
   return <header className="nx-topnav">
     <div className="nx-topnav__left">

@@ -52,12 +52,17 @@ def filtro_categoria(categoria):
 
 
 def eventos_filtrados(request, eventos):
-    """Aplica los filtros comunes del registro: ?categoria=, ?actor= y el cursor ?antes=."""
-    categoria, actor, antes = (request.query_params.get(c) for c in ("categoria", "actor", "antes"))
+    """Aplica los filtros comunes del registro: ?categoria=, ?actor=, ?grupo= y el cursor ?antes=.
+    ?grupo=estudiantes deja solo lo hecho por cuentas de estudiantes (usuarios con Cuenta), sin el administrador."""
+    categoria, actor, grupo, antes = (request.query_params.get(c) for c in ("categoria", "actor", "grupo", "antes"))
     if categoria:
         eventos = eventos.filter(filtro_categoria(categoria))
     if actor:
         eventos = eventos.filter(actor=actor)
+    if grupo:
+        if grupo != "estudiantes":
+            raise ValidationError("Grupo inválido.")
+        eventos = eventos.filter(usuario__cuenta__isnull=False)
     if antes:
         if not antes.isdecimal():
             raise ValidationError("Cursor inválido.")

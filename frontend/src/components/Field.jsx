@@ -64,8 +64,10 @@ export function PasswordField({ label = 'Contraseña', error, help, disabled, mo
   </Field>
 }
 
+// Desplegable dibujado por la app (sin el aspecto nativo, que en Windows con tema oscuro agrega un marco propio).
 export function SelectField({ label, error, help, icon, disabled, hideLabel, children, ...props }) {
   return <Field label={label} error={error} help={help} icon={icon} disabled={disabled} hideLabel={hideLabel} id={props.id}>
-    {(id, ayuda) => <select id={id} disabled={disabled} aria-describedby={ayuda} {...props}>{children}</select>}
+    {(id, ayuda) => <><select id={id} disabled={disabled} aria-describedby={ayuda} {...props}>{children}</select>
+      <Icon name="chevron-down" size={16} className="nx-field__flecha" aria-hidden="true" /></>}
   </Field>
 }

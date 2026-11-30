@@ -3,7 +3,8 @@ import { mensaje } from '../../api'
 import { Button, IconButton } from '../../components/Button'
 import { Toggle } from '../../components/Choice'
 import { InlineAlert, Spinner } from '../../components/Feedback'
-import { SelectField, TextArea } from '../../components/Field'
+import { TextArea } from '../../components/Field'
+import Icon from '../../components/Icon'
 import { useToast } from '../../components/Toast'
 import useDatos from '../../hooks/useDatos'
 import Confirmar from '../../overlays/Confirmar'
@@ -12,6 +13,7 @@ import { fecha } from '../../utils/formato'
 
 const MAXIMO = 500
 const VISIBLES = 3   // el servidor muestra a los estudiantes los 3 avisos activos más recientes
+const TIPOS = [['info', 'Información', 'info'], ['importante', 'Importante', 'circle-alert']]
 const EN_LISTA = 5   // en el Inicio se listan los 5 más recientes; el resto, al pedirlo
 
 // Avisos para los estudiantes (se ven arriba de su biblioteca). Va en el Inicio del administrador.
@@ -45,8 +47,15 @@ export default function Avisos() {
       <TextArea label="Texto del aviso" value={texto} maxLength={MAXIMO} placeholder="Por ejemplo: mañana se publica la guía 3."
         onChange={e => setTexto(e.target.value)} help={`${texto.length} de ${MAXIMO} caracteres`} />
       <div className="nx-avisos__fila">
-        <SelectField label="Tipo" value={tipo} onChange={e => setTipo(e.target.value)}>
-          <option value="info">Información</option><option value="importante">Importante</option></SelectField>
+        <fieldset className="nx-segmento">
+          <legend className="nx-field__label">Tipo</legend>
+          <div className="nx-segmento__opciones">
+            {TIPOS.map(([v, texto, icono]) => <label key={v} className="nx-segmento__opcion">
+              <input type="radio" name="tipo-aviso" value={v} checked={tipo === v} onChange={() => setTipo(v)} />
+              <Icon name={icono} size={16} />{texto}
+            </label>)}
+          </div>
+        </fieldset>
         <Button type="submit" icon="megaphone" loading={ocupado}>Publicar aviso</Button>
       </div>
     </form>

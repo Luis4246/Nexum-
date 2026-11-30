@@ -120,7 +120,7 @@ export default function DetalleCliente({ id }) {
         </section>
         <section className="nx-card">
           <div className="nx-section-title"><h2 className="nx-h3">Dispositivos</h2>
-            <p className="nx-caption nx-muted">Desde dónde puede entrar esta cuenta. El modo general se cambia en Configuración.</p></div>
+            <p className="nx-caption nx-muted">Desde dónde puede entrar esta cuenta. El modo general se cambia en Ajustes.</p></div>
           <SelectField label="Modo de acceso de esta cuenta" value={cuenta.modo_acceso} onChange={e => cambiarModo(e.target.value)}
             help={cuenta.modo_acceso ? 'Esta cuenta tiene un modo propio, distinto del general.' : undefined}>
             <option value="">Modo general ({MODOS[datos.parametros.modo_acceso]})</option>

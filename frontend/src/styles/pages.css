@@ -83,8 +83,18 @@
 .nx-saludo__texto > * { margin: 0; }
 .nx-saludo__fecha { color: var(--nx-text-link); letter-spacing: 0.08em; }
 .nx-saludo__cifras { margin-top: 16px; flex-wrap: wrap; gap: 16px 32px; }
-.nx-saludo__gato { display: flex; align-items: flex-end; justify-content: center; flex: none; align-self: flex-end; width: 300px; height: 200px;
-  border-radius: 150px 150px 0 0; background: var(--nx-surface-accent); }
+.nx-saludo__gato { position: relative; display: flex; align-items: flex-end; justify-content: center; flex: none; align-self: flex-end; width: 300px; height: 200px;
+  border-radius: 150px 150px 0 0; background: var(--nx-surface-accent); overflow: hidden; }
+.nx-saludo__cuerpo { display: block; }
+/* Linterna (tema oscuro): brillo cálido que sigue al puntero, sin oscurecer el fondo. */
+.nx-saludo__luz { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s ease;
+  background: radial-gradient(circle 90px at var(--nx-luz-x, 50%) var(--nx-luz-y, 70%), rgba(255, 200, 130, .34) 0%, rgba(255, 200, 130, .12) 45%, rgba(255, 200, 130, 0) 100%); }
+:root[data-theme="dark"] .nx-saludo__gato:hover .nx-saludo__luz { opacity: 1; }
+/* Magia (tema claro): estrellitas que salen del puntero, suben y se desvanecen. */
+.nx-saludo__chispa { position: absolute; pointer-events: none; transform: translate(-50%, -50%); animation: nx-chispa .9s ease-out forwards; }
+@keyframes nx-chispa { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(0); } 25% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(25deg); }
+  100% { opacity: 0; transform: translate(-50%, -160%) scale(.4) rotate(80deg); } }
+@media (prefers-reduced-motion: reduce) { .nx-saludo__chispa { display: none; } .nx-saludo__luz { transition: none; } }
 .nx-stats > div { display: flex; flex-direction: column; gap: 2px; }
 .nx-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
 .nx-stats--tarjeta { flex-wrap: wrap; gap: 16px 32px; }
@@ -235,13 +245,25 @@
 .nx-avisos__form { display: flex; flex-direction: column; gap: 12px; }
 .nx-avisos__fila { display: flex; align-items: flex-end; gap: 12px; }
 .nx-avisos__fila .nx-field { width: 200px; }
+/* Selector de pocas opciones como botones unidos (tipo de aviso). Es un grupo de radios: se navega con las flechas. */
+.nx-segmento { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.nx-segmento > legend { padding: 0; margin-bottom: 6px; }
+.nx-segmento__opciones { display: flex; height: 40px; box-sizing: border-box; padding: 2px; gap: 2px;
+  border: 1px solid var(--nx-border-subtle); border-radius: var(--nx-radius-sm); background: var(--nx-surface-raised); }
+.nx-segmento__opcion { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 6px;
+  font: 500 14px/20px var(--nx-font-text); color: var(--nx-text-secondary); cursor: pointer; }
+.nx-segmento__opcion input { position: absolute; opacity: 0; pointer-events: none; }
+.nx-segmento__opcion:hover { color: var(--nx-text-primary); }
+.nx-segmento__opcion:has(input:checked) { background: var(--nx-surface-selected); color: var(--nx-text-primary); font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--nx-brand-violet); }
+.nx-segmento__opcion:has(input:focus-visible) { outline: 2px solid var(--nx-border-focus); outline-offset: 2px; }
 .nx-avisos__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .nx-avisos__lista li { display: flex; align-items: center; gap: 16px; padding: 12px 0; box-shadow: inset 0 -1px 0 var(--nx-border-subtle); }
 .nx-avisos__lista li:last-child { box-shadow: none; }
 .nx-avisos__texto { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: 1; min-width: 0; }
 .nx-avisos__texto p { margin: 0; overflow-wrap: anywhere; }
 .nx-avisos__inactivo .nx-avisos__texto { opacity: .6; }
-@media (max-width: 640px) { .nx-avisos__fila { flex-direction: column; align-items: stretch; } .nx-avisos__fila .nx-field { width: auto; } }
+@media (max-width: 640px) { .nx-avisos__fila { flex-direction: column; align-items: stretch; } .nx-avisos__fila .nx-field { width: auto; } .nx-segmento__opcion { flex: 1; justify-content: center; } }
 
 /* Qué resaltan */
 .nx-mapa { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow: auto; }

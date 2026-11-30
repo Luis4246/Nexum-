@@ -63,6 +63,10 @@
   font: 400 14px/20px var(--nx-font-text); color: var(--nx-text-primary);
 }
 .nx-field__control input::placeholder { color: var(--nx-text-secondary); }
+.nx-field__control select { appearance: none; -webkit-appearance: none; padding-right: 28px; margin-right: -28px; cursor: pointer; }
+.nx-field__control select option, .nx-field__control select optgroup { background: var(--nx-surface-raised); color: var(--nx-text-primary); }
+.nx-field__flecha { flex: none; pointer-events: none; color: var(--nx-text-secondary); }
+.nx-field--disabled .nx-field__flecha { color: var(--nx-text-disabled); }
 .nx-field__control:has(textarea) { height: auto; padding: 8px 12px; }
 .nx-field__control textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; resize: vertical;
   font: 400 14px/20px var(--nx-font-text); color: var(--nx-text-primary); }
@@ -350,16 +354,17 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 .nx-gato__piel, .nx-gato__pata, .nx-gato__lente, .nx-gato__hoja { stroke: var(--nx-gato-linea); stroke-width: 2.4; stroke-linejoin: round; }
 .nx-gato__trazo { fill: none; stroke: var(--nx-gato-linea); stroke-width: 2.4; stroke-linecap: round; }
 .nx-gato__ojo { fill: var(--nx-gato-linea); }
+.nx-gato__cuerpo { transform-box: view-box; transform-origin: 32px 36px; }
+.nx-gato__pata { transform-box: fill-box; transform-origin: center; vector-effect: non-scaling-stroke; transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
 .nx-gato__feliz, .nx-gato__sonrisa { fill: none; stroke: var(--nx-gato-linea); stroke-width: 2.2; stroke-linecap: round; opacity: 0; }
 
 /* Gato vivo (pantallas de acceso): respira, parpadea, mira el puntero, se tapa los ojos con la contraseña
    y, si el ingreso falla, suelta una risita cómplice tapándose la boca con una pata.
    --nx-mirar-x, --nx-mirar-y y --nx-giro los fija la pantalla según la posición del puntero. */
-.nx-logo--vivo .nx-gato__cuerpo { transform-box: view-box; transform-origin: 32px 36px; transform: rotate(var(--nx-giro, 0deg)); transition: transform .3s ease-out; }
+.nx-logo--vivo .nx-gato__cuerpo { transform: rotate(var(--nx-giro, 0deg)); transition: transform .3s ease-out; }
 .nx-logo--vivo .nx-gato__cabeza { animation: nx-respira 3.6s ease-in-out infinite; }
 .nx-logo--vivo .nx-gato__pupilas { transform: translate(var(--nx-mirar-x, 0px), var(--nx-mirar-y, 0px)); transition: transform .15s ease-out; }
 .nx-logo--vivo .nx-gato__ojo { transform-box: fill-box; transform-origin: center; animation: nx-parpadeo 5.5s infinite; }
-.nx-logo--vivo .nx-gato__pata { transform-box: fill-box; transform-origin: center; vector-effect: non-scaling-stroke; transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
 .nx-logo--tapado .nx-gato__pata--izq { transform: translate(4.2px, -8.2px) rotate(-14deg) scale(1.75, 1.6); }
 .nx-logo--tapado .nx-gato__pata--der { transform: translate(-4.2px, -8.2px) rotate(14deg) scale(1.75, 1.6); }
 .nx-logo--tapado .nx-gato__pupilas { opacity: 0; }
@@ -368,12 +373,18 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 .nx-logo--risa .nx-gato__feliz, .nx-logo--risa .nx-gato__sonrisa { opacity: 1; }
 .nx-logo--risa .nx-gato__cuerpo { animation: nx-risita .16s ease-in-out 12 alternate; }
 .nx-logo--risa .nx-gato__pata--der { transform: translate(-9.6px, -3.4px) rotate(-18deg) scale(1.15); }
+/* Gato leyendo (saludo del Inicio): los ojos recorren el libro línea por línea y parpadea de vez en cuando. */
+.nx-logo--leyendo .nx-gato__pupilas { animation: nx-leer 6.5s ease-in-out infinite; }
+.nx-logo--leyendo .nx-gato__ojo { transform-box: fill-box; transform-origin: center; animation: nx-parpadeo 6.5s infinite; }
+@keyframes nx-leer { 0%, 4% { transform: translate(-1.5px, -0.4px); } 20% { transform: translate(1.5px, -0.4px); } 24% { transform: translate(-1.5px, 0.4px); }
+  42% { transform: translate(1.5px, 0.4px); } 46% { transform: translate(-1.5px, 1.1px); } 64% { transform: translate(1.5px, 1.1px); } 70%, 100% { transform: translate(-1.5px, -0.4px); } }
 @keyframes nx-respira { 50% { transform: translateY(-0.7px); } }
 @keyframes nx-parpadeo { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
 @keyframes nx-risita { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg) translateY(-0.4px); } }
 @media (prefers-reduced-motion: reduce) {
-  .nx-logo--vivo .nx-gato__cabeza, .nx-logo--vivo .nx-gato__ojo, .nx-logo--risa .nx-gato__cuerpo { animation: none; }
-  .nx-logo--vivo .nx-gato__cuerpo, .nx-logo--vivo .nx-gato__pupilas, .nx-logo--vivo .nx-gato__pata { transition: none; }
+  .nx-logo--vivo .nx-gato__cabeza, .nx-logo--vivo .nx-gato__ojo, .nx-logo--risa .nx-gato__cuerpo,
+  .nx-logo--leyendo .nx-gato__pupilas, .nx-logo--leyendo .nx-gato__ojo { animation: none; }
+  .nx-logo--vivo .nx-gato__cuerpo, .nx-logo--vivo .nx-gato__pupilas, .nx-gato__pata { transition: none; }
 }
 
 /* Muestras de color (visor y selector de color de carpeta). */
