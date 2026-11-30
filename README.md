@@ -125,9 +125,9 @@ Render publica desde **main**. Estos pasos llevan los cambios de JHApuntes a pro
    git push
    ```
 
-   Render vuelve a desplegar los dos servicios. Al iniciar, el backend aplica la migración `0006_estudio_dispositivos_y_avisos`, que solo agrega columnas y tablas.
-4. **Revisión rápida.** Entra como administrador: el Inicio muestra las cifras y en **Configuración** el modo de acceso es «Una sesión a la vez». Abre **Documentos** y deja la página abierta un minuto: ahí se generan las miniaturas de los PDF que ya estaban subidos. Luego entra como estudiante desde un iPad o Safari, abre un documento, resalta algo y confirma que aparece «Guardado».
-5. **Si algo sale mal.** Desde **Shell** de `nexum-api` ejecuta `python manage.py migrate biblioteca 0005` (quita lo agregado por la 0006: marcadores, repaso, avisos y días de estudio; conserva cuentas, documentos y anotaciones) y después revierte la fusión en `main` con `git revert -m 1 <commit de la fusión>` y `git push`. Como último recurso, restaura la copia del disco desde la página **Disk**: se pierde todo lo ocurrido después de esa copia.
+   Render vuelve a desplegar los dos servicios. Al iniciar, el backend aplica las migraciones `0006_estudio_dispositivos_y_avisos` y `0007_cuenta_icono` (el ícono que cada estudiante elige en su perfil), que solo agregan columnas y tablas.
+4. **Revisión rápida.** Entra como administrador: el Inicio muestra las cifras y «Lo último en tu biblioteca», y en **Ajustes** (menú del perfil) el modo de acceso es «Una sesión a la vez». Abre **Documentos** y deja la página abierta un minuto: ahí se generan las miniaturas de los PDF que ya estaban subidos. Luego entra como estudiante desde un iPad o Safari: la biblioteca abre con el saludo según la hora de Perú; abre un documento, resalta algo y confirma que aparece «Guardado»; en **Perfil** elige un ícono y confirma que aparece en la barra superior.
+5. **Si algo sale mal.** Desde **Shell** de `nexum-api` ejecuta `python manage.py migrate biblioteca 0005` (quita lo agregado por la 0006 y la 0007: marcadores, repaso, avisos, días de estudio e íconos de perfil; conserva cuentas, documentos y anotaciones) y después revierte la fusión en `main` con `git revert -m 1 <commit de la fusión>` y `git push`. Como último recurso, restaura la copia del disco desde la página **Disk**: se pierde todo lo ocurrido después de esa copia.
 
 ## Despliegue en Render
 

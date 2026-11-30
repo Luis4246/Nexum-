@@ -82,8 +82,9 @@ def login(request):
     refresh = RefreshToken.for_user(usuario)
     refresh["version"] = usuario.version
     registrar(usuario, "login")
+    cuenta = getattr(usuario, "cuenta", None)
     return Response({"access": str(refresh.access_token), "refresh": str(refresh),
-                     "usuario": usuario.username, "admin": usuario.es_admin})
+                     "usuario": usuario.username, "admin": usuario.es_admin, "icono": cuenta.icono if cuenta else ""})
 
 
 def controlar_dispositivo(usuario, datos, ahora):

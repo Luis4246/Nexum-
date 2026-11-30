@@ -56,7 +56,8 @@ class CuentaSalida(s.ModelSerializer):
         model = Cuenta
         fields = ["id", "codigo", "estado", "nombre", "correo", "creado_en", "autorizada_en", "ultimo_acceso",
                   "modo_acceso", "vinculada", "dispositivo_nombre", "dispositivo_en", "dispositivos_30d",
-                  "alerta_dispositivos"]
+                  "alerta_dispositivos", "icono"]
+        read_only_fields = ["icono"]  # lo elige el estudiante desde su perfil
 
 
 class Asignaciones(s.Serializer):

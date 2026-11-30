@@ -61,7 +61,7 @@ export default function EditarDocumento({ documento, carpetas, cuentas, maxMb, o
     </SelectField>
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div><p className="nx-label">Asignado a</p><p className="nx-caption nx-muted">Quita o agrega estudiantes. Los cambios se aplican al guardar.</p></div>
-      <div className="nx-picker">{ordenadas.map(c => <PickerRow key={c.id} titulo={nombreCuenta(c)} detalle={c.correo || c.codigo} inicio={<Avatar nombre={nombreCuenta(c)} />}
+      <div className="nx-picker">{ordenadas.map(c => <PickerRow key={c.id} titulo={nombreCuenta(c)} detalle={c.correo || c.codigo} inicio={<Avatar nombre={nombreCuenta(c)} icono={c.icono} />}
         seleccionado={marcados.includes(c.id)} onChange={v => setMarcados(m => v ? [...m, c.id] : m.filter(x => x !== c.id))} />)}
         {!cuentas.length && <p className="nx-body-sm nx-muted" style={{ padding: 12 }}>Aún no hay estudiantes.</p>}</div>
     </div>

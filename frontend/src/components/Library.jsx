@@ -1,8 +1,12 @@
 import Icon from './Icon'
+import GatoAvatar, { leerIcono } from './GatoAvatar'
 import { iniciales } from '../utils/formato'
 
 // C06 · Avatar con iniciales.
-export function Avatar({ nombre, size }) {
+export function Avatar({ nombre, size, icono }) {
+  // Si el estudiante eligió un ícono (gato con pelaje y accesorio), se muestra en lugar de las iniciales.
+  const gato = leerIcono(icono)
+  if (gato) return <GatoAvatar {...gato} size={size || 32} />
   // Tamaño base 32 px; el avatar grande de A-09 escala también sus iniciales (componente ×2).
   const estilo = size ? { width: size, height: size, fontSize: size * 13 / 32, lineHeight: 1 } : undefined
   return <span className="nx-avatar" style={estilo} aria-hidden="true">{iniciales(nombre)}</span>

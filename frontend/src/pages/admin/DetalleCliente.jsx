@@ -92,7 +92,7 @@ export default function DetalleCliente({ id }) {
   return <main className="nx-page" style={{ gap: 24 }}>
     <Button variant="text" size="sm" icon="chevron-left" className="nx-auth__back" onClick={() => navigate('/admin/estudiantes')}>Estudiantes</Button>
     <div className="nx-detail-head">
-      <Avatar nombre={nombre} size={64} />
+      <Avatar nombre={nombre} size={64} icono={cuenta.icono} />
       <div className="nx-detail-head__text">
         <div className="nx-detail-head__name"><h1 className="nx-h1">{nombre}</h1><StatusTag estado={cuenta.estado} /></div>
         <p className="nx-body nx-muted">{cuenta.correo || cuenta.codigo} · Cuenta creada el {fecha(cuenta.creado_en)}</p>

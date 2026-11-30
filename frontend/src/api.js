@@ -12,6 +12,14 @@ export function guardarSesion(datos, recordar) {
   sessionStorage.removeItem('sesion'); localStorage.removeItem('sesion')
   destino.setItem('sesion', JSON.stringify(datos))
 }
+// Cambia datos de la sesión guardada (por ejemplo, el ícono del perfil) y avisa a la app para que los muestre.
+export function actualizarSesion(cambios) {
+  const actual = sesion()
+  if (!actual) return
+  const destino = localStorage.getItem('sesion') ? localStorage : sessionStorage
+  destino.setItem('sesion', JSON.stringify({ ...actual, ...cambios }))
+  window.dispatchEvent(new Event('sesion'))
+}
 // motivo «expirada»: la sesión se cerró sola (venció o se inició sesión en otro equipo). La pantalla de ingreso lo explica.
 export function terminar(motivo) {
   if (motivo) sessionStorage.setItem('nx-salida', motivo)

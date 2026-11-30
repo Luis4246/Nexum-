@@ -75,7 +75,7 @@ export default function SubirDocumentos({ iniciales = [], carpetas, cuentas, max
       <div><p className="nx-label">Asignar a estudiantes</p><p className="nx-caption nx-muted">Solo los estudiantes seleccionados verán estos documentos.</p></div>
       <SearchField label="Buscar estudiantes" placeholder="Buscar estudiantes" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
       <div className="nx-picker">{visibles.map(c => <PickerRow key={c.id} titulo={nombreCuenta(c)} detalle={c.correo || c.codigo}
-        inicio={<Avatar nombre={nombreCuenta(c)} />} seleccionado={elegidos.includes(c.id)}
+        inicio={<Avatar nombre={nombreCuenta(c)} icono={c.icono} />} seleccionado={elegidos.includes(c.id)}
         onChange={v => setElegidos(e => v ? [...e, c.id] : e.filter(x => x !== c.id))} />)}
         {!visibles.length && <p className="nx-body-sm nx-muted" style={{ padding: 12 }}>{cuentas.length ? 'Ningún estudiante coincide con la búsqueda.' : 'Aún no hay estudiantes. Puedes asignar los documentos más tarde.'}</p>}</div>
     </div>

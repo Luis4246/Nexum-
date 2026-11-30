@@ -65,7 +65,7 @@ export function AsignarEstudiantes({ documentos, cuentas, onClose, onGuardado })
       <Button variant="text" size="sm" disabled={!visibles.length} onClick={() => setMarcados(m => todos ? m.filter(id => !visibles.some(c => c.id === id))
         : [...new Set([...m, ...visibles.map(c => c.id)])])}>{todos ? 'Desmarcar los visibles' : 'Marcar los visibles'}</Button>
     </div>
-    <div className="nx-picker">{visibles.map(c => <PickerRow key={c.id} titulo={nombreCuenta(c)} inicio={<Avatar nombre={nombreCuenta(c)} />}
+    <div className="nx-picker">{visibles.map(c => <PickerRow key={c.id} titulo={nombreCuenta(c)} inicio={<Avatar nombre={nombreCuenta(c)} icono={c.icono} />}
       detalle={[c.correo || c.codigo, c.estado !== 'habilitada' && 'cuenta ' + c.estado].filter(Boolean).join(' · ')}
       seleccionado={marcados.includes(c.id)} onChange={v => setMarcados(m => v ? [...m, c.id] : m.filter(x => x !== c.id))} />)}
       {!visibles.length && <p className="nx-body-sm nx-muted" style={{ padding: 12 }}>Ningún estudiante coincide.</p>}</div>

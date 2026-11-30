@@ -143,7 +143,25 @@ def progreso(request):
     semana = [{"fecha": hoy - timedelta(days=i), "estudio": (hoy - timedelta(days=i)) in dias} for i in range(6, -1, -1)]
     terminados = AsignacionDocumento.objects.filter(cuenta=cuenta, documento__in=docs, terminado_en__isnull=False).count()
     return Response({"racha": racha, "hoy": hoy in dias, "semana": semana,
-                     "dias_total": DiaEstudio.objects.filter(cuenta=cuenta).count(), "terminados": terminados})
+                     "dias_total": DiaEstudio.objects.filter(cuenta=cuenta).count(), "terminados": terminados,
+                     "icono": cuenta.icono})
+
+
+# Ícono del perfil del estudiante: un pelaje y un accesorio del gato, o vacío para volver a las iniciales.
+PELAJES = {"naranja", "gris", "negro", "crema", "cafe", "atigrado", "blanco"}
+ACCESORIOS = {"lentes", "birrete", "lapiz", "audifonos", "dormilon", "brillante", "mono"}
+
+
+def icono(request):
+    valor = str(request.data.get("icono", "")).strip()
+    if valor:
+        pelaje, _, accesorio = valor.partition(":")
+        if pelaje not in PELAJES or accesorio not in ACCESORIOS:
+            raise ValidationError("Ícono no válido.")
+    cuenta, _ = asignados(request)
+    cuenta.icono = valor
+    cuenta.save(update_fields=["icono"])
+    return Response({"icono": valor})
 
 
 # ---------- Avisos ----------

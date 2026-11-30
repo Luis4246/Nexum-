@@ -405,6 +405,10 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
   .nx-logo--vivo .nx-gato__cuerpo, .nx-logo--vivo .nx-gato__pupilas, .nx-gato__pata { transition: none; }
 }
 
+/* Ícono del estudiante (gato con pelaje y accesorio), en lugar de las iniciales. */
+.nx-gato-avatar { display: inline-flex; align-items: flex-end; justify-content: center; flex: none; border-radius: 50%; overflow: hidden; }
+.nx-gato-avatar svg { display: block; }
+
 /* Carpetas grandes (Documentos, vista «Todos»). --nx-dot trae el color de la carpeta. */
 .nx-carpetas-grandes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .nx-carpeta-grande { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 18px; text-align: left;

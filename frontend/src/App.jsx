@@ -39,8 +39,10 @@ export default function App() {
 
   useEffect(() => {
     const salir = () => { setUsuario(null); navigate('/ingresar', { replace: true }) }
+    const recargar = () => setUsuario(sesion())   // p. ej., el estudiante cambió su ícono en el perfil
     window.addEventListener('salir', salir)
-    return () => window.removeEventListener('salir', salir)
+    window.addEventListener('sesion', recargar)
+    return () => { window.removeEventListener('salir', salir); window.removeEventListener('sesion', recargar) }
   }, [])
 
   // Al entrar o salir cambia el tema por defecto (los estudiantes, «según la hora»), así que se vuelve a aplicar.
@@ -107,7 +109,7 @@ export default function App() {
     if (m) { Pagina = componente; params = m; break }
   }
   return <>
-    <TopNav rol={usuario.admin ? 'admin' : 'cliente'} nombre={usuario.admin ? 'Administrador' : usuario.usuario} actual={ruta.path}
+    <TopNav rol={usuario.admin ? 'admin' : 'cliente'} nombre={usuario.admin ? 'Administrador' : usuario.usuario} icono={usuario.icono} actual={ruta.path}
       onSalir={salir} onCrearCuenta={() => setCrear(true)} pendientes={pendientes} />
     {Pagina ? <Pagina key={ruta.path + JSON.stringify(ruta.query) + version} {...params} query={ruta.query} usuario={usuario} /> : <Spinner />}
     {crear && <CrearCuenta onClose={() => setCrear(false)} onCreada={c => { setCrear(false); setVersion(v => v + 1); navigate('/admin/estudiantes/' + c.id) }} />}

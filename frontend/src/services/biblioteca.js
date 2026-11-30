@@ -16,6 +16,7 @@ export const guardarAnotaciones = (id, version, crear, eliminar) =>
 // Página que el estudiante está leyendo; al llegar a la última, el documento queda terminado.
 export const registrarLectura = (id, pagina) => api.put(`biblioteca/${id}/lectura/`, { pagina }).then(r => r.data)
 export const miProgreso = () => api.get('biblioteca/progreso/').then(r => r.data)
+export const guardarIcono = icono => api.put('biblioteca/icono/', { icono }).then(r => r.data)
 export const avisosActivos = () => api.get('biblioteca/avisos/').then(r => r.data)
 
 // Marcadores de página de una versión. Las versiones anteriores solo se consultan.

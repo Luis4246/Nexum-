@@ -42,6 +42,8 @@ class Cuenta(Fechas):
     dispositivo = models.CharField(max_length=64, blank=True)          # huella SHA-256 del navegador vinculado
     dispositivo_nombre = models.CharField(max_length=120, blank=True)  # p. ej. «Chrome en Windows»
     dispositivo_en = models.DateTimeField(null=True, blank=True)
+    # Ícono que el estudiante elige en su perfil: «pelaje:accesorio» (p. ej. «gris:birrete»). Vacío = iniciales.
+    icono = models.CharField(max_length=32, blank=True, default="")
 
     def cambiar_estado(self, estado):
         self.estado = estado

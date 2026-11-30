@@ -13,7 +13,7 @@ import { fecha } from '../../utils/formato'
 
 const MAXIMO = 500
 const VISIBLES = 3   // el servidor muestra a los estudiantes los 3 avisos activos más recientes
-const TIPOS = [['info', 'Información', 'info'], ['importante', 'Importante', 'circle-alert']]
+const TIPOS = [['info', 'Información', 'info'], ['importante', 'Importante', 'triangle-alert']]
 const EN_LISTA = 5   // en el Inicio se listan los 5 más recientes; el resto, al pedirlo
 
 // Avisos para los estudiantes (se ven arriba de su biblioteca). Va en el Inicio del administrador.

@@ -64,7 +64,7 @@ export function TablaClientes({ cuentas, documentos, onGestionar, acciones, sele
     </div>
     {cuentas.map(c => <div key={c.id} className={'nx-table__row nx-table__row--body nx-table__row--client' + (seleccion?.has(c.id) ? ' nx-table__row--selected' : '')} role="row">
       {seleccion && <FilaCheck id={c.id} texto={nombreCuenta(c)} seleccion={seleccion} onSeleccion={onSeleccion} />}
-      <span className="nx-cell nx-cell--grow" role="cell" style={{ gap: 12 }}><Avatar nombre={nombreCuenta(c)} />
+      <span className="nx-cell nx-cell--grow" role="cell" style={{ gap: 12 }}><Avatar nombre={nombreCuenta(c)} icono={c.icono} />
         <span className="nx-label-strong nx-ellipsis">{nombreCuenta(c)}</span>
         {c.alerta_dispositivos && <span className="nx-tag nx-tag--alerta" title={`Entró desde ${c.dispositivos_30d} navegadores distintos en los últimos 30 días`}>
           {c.dispositivos_30d} navegadores</span>}</span>

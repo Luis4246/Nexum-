@@ -69,7 +69,7 @@ export default function Biblioteca() {
     {bienvenida && <div className="nx-auth__row nx-alert nx-alert--success" role="status">
       <span className="nx-body-sm">Tu cuenta está activa. Ya puedes abrir, revisar y anotar los documentos que te asignó tu administrador.</span>
       <Button variant="text" size="sm" onClick={cerrarBienvenida}>Entendido</Button></div>}
-    {avisos.map(a => <InlineAlert key={a.id} type={a.tipo === 'importante' ? 'warning' : 'info'} icon={a.tipo === 'importante' ? 'circle-alert' : 'info'}
+    {avisos.map(a => <InlineAlert key={a.id} type={a.tipo === 'importante' ? 'warning' : 'info'} icon={a.tipo === 'importante' ? 'triangle-alert' : 'info'}
       action={<Button variant="text" size="sm" onClick={() => cerrarAviso(a.id)}>Entendido</Button>}>{a.texto}</InlineAlert>)}
     {continuar.length > 0 && !busqueda && carpeta === null && <section className="nx-stack">
       <h2 className="nx-h3">Continuar leyendo</h2>

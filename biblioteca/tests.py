@@ -482,6 +482,17 @@ class FlujoLocal(APITestCase):
         self.assertNotIn(self.admin.username, {e["actor"] for e in de_estudiantes})
         self.assertIn(self.cuenta["codigo"], {e["actor"] for e in de_estudiantes})
         self.pedir(self.client, "get", "auditoria/?grupo=inventado", status=400)
+        # Ícono del perfil: lo elige el estudiante, el administrador solo lo ve.
+        self.pedir(self.lector, "put", "biblioteca/icono/", {"icono": "gris:birrete"})
+        self.assertEqual(self.pedir(self.lector, "get", "biblioteca/progreso/")["icono"], "gris:birrete")
+        fila = next(c for c in self.pedir(self.client, "get", "cuentas/") if c["id"] == self.cuenta["id"])
+        self.assertEqual(fila["icono"], "gris:birrete")
+        self.pedir(self.lector, "put", "biblioteca/icono/", {"icono": "verde:capa"}, status=400)
+        self.pedir(self.client, "put", "biblioteca/icono/", {"icono": "gris:lentes"}, status=403)
+        self.pedir(self.client, "patch", f"cuentas/{self.cuenta['id']}/", {"icono": "negro:lentes"})
+        fila = next(c for c in self.pedir(self.client, "get", "cuentas/") if c["id"] == self.cuenta["id"])
+        self.assertEqual(fila["icono"], "gris:birrete")
+        self.pedir(self.lector, "put", "biblioteca/icono/", {"icono": ""})
 
     def test_miniatura_vista_previa_resumen_y_actividad(self):
         self.habilitar()

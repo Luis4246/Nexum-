@@ -41,6 +41,7 @@ urlpatterns = [
     ruta("biblioteca/repaso/", ["GET"], Cliente, estudio.repaso),
     ruta("biblioteca/repaso/<int:destacado>/", ["POST"], Cliente, estudio.calificar),
     ruta("biblioteca/progreso/", ["GET"], Cliente, estudio.progreso),
+    ruta("biblioteca/icono/", ["PUT"], Cliente, estudio.icono),
     ruta("biblioteca/avisos/", ["GET"], Cliente, estudio.avisos_estudiante),
     ruta("biblioteca/<int:pk>/lectura/", ["PUT"], Cliente, contenido.lectura),
     ruta("biblioteca/<int:pk>/marcadores/", ["GET"], Cliente, estudio.marcadores),
