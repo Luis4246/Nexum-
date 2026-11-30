@@ -60,11 +60,21 @@ export default function Biblioteca() {
 
   return <main className="nx-page">
     <Saludo>
-      <p className="nx-body nx-muted">{continuar[0]
-        ? `Quedaste en la página ${continuar[0].ultima_pagina || 1} de ${continuar[0].paginas} de «${continuar[0].titulo}».`
-        : docs.length ? `Tienes ${plural(docs.length, 'documento disponible', 'documentos disponibles')} para revisar y anotar.` : 'Todavía no tienes documentos asignados.'}</p>
-      {racha > 0 && <p className="nx-streak"><Icon name="flame" size={16} />{racha === 1 ? 'Estudiaste hoy' : `${racha} días seguidos estudiando`}
-        {!datos.progreso.hoy && <span className="nx-muted"> · estudia hoy para no cortar la racha</span>}</p>}
+      {continuar[0] ? <div className="nx-saludo__lectura">
+        <span className="nx-saludo__lectura-icono" aria-hidden="true"><Icon name="file-text" size={20} /></span>
+        <div className="nx-saludo__lectura-texto">
+          <p className="nx-saludo__lectura-rotulo">Donde quedaste</p>
+          <p className="nx-saludo__lectura-titulo" title={continuar[0].titulo}>{continuar[0].titulo}</p>
+          <div className="nx-saludo__lectura-avance">
+            <span className="nx-saludo__barra" aria-hidden="true"><span style={{ width: `${Math.round(avance(continuar[0]) * 100)}%` }} /></span>
+            <span>Página {continuar[0].ultima_pagina || 1} de {continuar[0].paginas}</span>
+          </div>
+        </div>
+      </div>
+        : <p className="nx-body nx-muted">{docs.length ? `Tienes ${plural(docs.length, 'documento disponible', 'documentos disponibles')} para revisar y anotar.` : 'Todavía no tienes documentos asignados.'}</p>}
+      {racha > 0 && <p className="nx-streak">
+        <span className="nx-streak__chip"><Icon name="flame" size={15} />{racha > 1 ? `${racha} días seguidos estudiando` : datos.progreso.hoy ? 'Estudiaste hoy' : 'Estudiaste ayer'}</span>
+        {!datos.progreso.hoy && <span className="nx-muted">Estudia hoy para no cortar la racha</span>}</p>}
     </Saludo>
     {bienvenida && <div className="nx-auth__row nx-alert nx-alert--success" role="status">
       <span className="nx-body-sm">Tu cuenta está activa. Ya puedes abrir, revisar y anotar los documentos que te asignó tu administrador.</span>

@@ -83,7 +83,7 @@
 /* Saludo del Inicio del administrador. */
 .nx-saludo { display: flex; align-items: stretch; justify-content: space-between; gap: 32px; padding: 32px 40px 0; overflow: hidden;
   border: 1px solid var(--nx-border-subtle); border-radius: var(--nx-radius-lg); background: var(--nx-surface-raised); }
-.nx-saludo__texto { display: flex; flex-direction: column; gap: 8px; padding-bottom: 32px; min-width: 0; }
+.nx-saludo__texto { display: flex; flex-direction: column; gap: 8px; padding-bottom: 32px; min-width: 0; flex: 1; }
 .nx-saludo__texto > * { margin: 0; }
 .nx-saludo__fecha { color: var(--nx-text-link); letter-spacing: 0.08em; }
 .nx-saludo__cifras { margin-top: 16px; flex-wrap: wrap; gap: 16px 32px; }
@@ -189,9 +189,23 @@
 .nx-assigned__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .nx-assigned__text .nx-progress { max-width: 240px; }
 /* Lista de actividad (ficha del estudiante y panel). */
-.nx-streak { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0; font: 500 13px/16px var(--nx-font-text); color: var(--nx-text-link); }
-.nx-streak > .nx-icon { color: var(--nx-brand-orange); }
-.nx-streak .nx-muted { font-weight: 400; }
+/* Racha del saludo: etiqueta naranja y, si hoy no ha estudiado, un recordatorio al lado. */
+.nx-streak { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 0; font: 400 13px/16px var(--nx-font-text); }
+.nx-streak__chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  background: var(--nx-surface-accent); color: var(--nx-text-link); font-weight: 600; }
+.nx-streak__chip > .nx-icon { flex: none; }
+/* Franja «Donde quedaste» del saludo (solo informativa: el acceso está en «Continuar leyendo»). */
+.nx-saludo__lectura { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 560px; box-sizing: border-box; margin-top: 10px; padding: 14px 16px;
+  border-radius: var(--nx-radius-md); background: var(--nx-surface-sunken); }
+.nx-saludo__lectura-icono { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center;
+  border-radius: 10px; background: var(--nx-surface-accent); color: var(--nx-text-on-accent); }
+.nx-saludo__lectura-texto { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.nx-saludo__lectura-texto > p { margin: 0; }
+.nx-saludo__lectura-rotulo { font: 600 12px/16px var(--nx-font-text); letter-spacing: 0.06em; text-transform: uppercase; color: var(--nx-text-secondary); }
+.nx-saludo__lectura-titulo { font: 600 15px/20px var(--nx-font-text); color: var(--nx-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nx-saludo__lectura-avance { display: flex; align-items: center; gap: 12px; font: 400 13px/16px var(--nx-font-text); color: var(--nx-text-secondary); white-space: nowrap; }
+.nx-saludo__barra { flex: 1; height: 6px; border-radius: 3px; background: var(--nx-border-subtle); overflow: hidden; }
+.nx-saludo__barra > span { display: block; height: 100%; border-radius: 3px; background: var(--nx-brand-violet); }
 .nx-feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .nx-feed li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; box-shadow: inset 0 -1px 0 var(--nx-border-subtle); }
 .nx-feed li:last-child { box-shadow: none; }
