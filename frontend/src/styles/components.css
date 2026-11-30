@@ -350,8 +350,10 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 .nx-gato__piel, .nx-gato__pata, .nx-gato__lente, .nx-gato__hoja { stroke: var(--nx-gato-linea); stroke-width: 2.4; stroke-linejoin: round; }
 .nx-gato__trazo { fill: none; stroke: var(--nx-gato-linea); stroke-width: 2.4; stroke-linecap: round; }
 .nx-gato__ojo { fill: var(--nx-gato-linea); }
+.nx-gato__feliz, .nx-gato__sonrisa { fill: none; stroke: var(--nx-gato-linea); stroke-width: 2.2; stroke-linecap: round; opacity: 0; }
 
-/* Gato vivo (pantallas de acceso): respira, parpadea, mira el puntero y se tapa los ojos con la contraseña.
+/* Gato vivo (pantallas de acceso): respira, parpadea, mira el puntero, se tapa los ojos con la contraseña
+   y, si el ingreso falla, suelta una risita cómplice tapándose la boca con una pata.
    --nx-mirar-x, --nx-mirar-y y --nx-giro los fija la pantalla según la posición del puntero. */
 .nx-logo--vivo .nx-gato__cuerpo { transform-box: view-box; transform-origin: 32px 36px; transform: rotate(var(--nx-giro, 0deg)); transition: transform .3s ease-out; }
 .nx-logo--vivo .nx-gato__cabeza { animation: nx-respira 3.6s ease-in-out infinite; }
@@ -362,12 +364,15 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 .nx-logo--tapado .nx-gato__pata--der { transform: translate(-4.2px, -8.2px) rotate(14deg) scale(1.75, 1.6); }
 .nx-logo--tapado .nx-gato__pupilas { opacity: 0; }
 .nx-logo--tapado .nx-gato__cuerpo { transform: rotate(0deg); }
-.nx-logo--error .nx-gato__cuerpo { animation: nx-niega .55s ease-in-out; }
+.nx-logo--risa .nx-gato__pupilas { opacity: 0; }
+.nx-logo--risa .nx-gato__feliz, .nx-logo--risa .nx-gato__sonrisa { opacity: 1; }
+.nx-logo--risa .nx-gato__cuerpo { animation: nx-risita .16s ease-in-out 12 alternate; }
+.nx-logo--risa .nx-gato__pata--der { transform: translate(-9.6px, -3.4px) rotate(-18deg) scale(1.15); }
 @keyframes nx-respira { 50% { transform: translateY(-0.7px); } }
 @keyframes nx-parpadeo { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
-@keyframes nx-niega { 20% { transform: rotate(-7deg); } 45% { transform: rotate(6deg); } 70% { transform: rotate(-4deg); } 100% { transform: rotate(0deg); } }
+@keyframes nx-risita { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg) translateY(-0.4px); } }
 @media (prefers-reduced-motion: reduce) {
-  .nx-logo--vivo .nx-gato__cabeza, .nx-logo--vivo .nx-gato__ojo, .nx-logo--error .nx-gato__cuerpo { animation: none; }
+  .nx-logo--vivo .nx-gato__cabeza, .nx-logo--vivo .nx-gato__ojo, .nx-logo--risa .nx-gato__cuerpo { animation: none; }
   .nx-logo--vivo .nx-gato__cuerpo, .nx-logo--vivo .nx-gato__pupilas, .nx-logo--vivo .nx-gato__pata { transition: none; }
 }
 

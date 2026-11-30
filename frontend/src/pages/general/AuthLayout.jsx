@@ -25,7 +25,7 @@ function useMirada(ref) {
 }
 
 // G-02 a G-04: panel de marca de 560 px a la izquierda y el contenido centrado a la derecha.
-// gato: «tapado» mientras se escribe la contraseña, «error» cuando el ingreso falla.
+// gato: «tapado» mientras se escribe la contraseña, «risa» cuando el ingreso falla.
 export default function AuthLayout({ children, gato }) {
   const mirada = useRef(null)
   useMirada(mirada)

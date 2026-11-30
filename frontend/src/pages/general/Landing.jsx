@@ -4,10 +4,11 @@ import { Button } from '../../components/Button'
 import { CORREO_CONTACTO } from '../../config'
 import { navigate } from '../../router'
 
+// «Cómo funciona», escrito para quien llega a estudiar: cómo entra, qué encuentra y qué puede hacer.
 const FUNCIONES = [
-  ['upload', 'El administrador sube y organiza', 'Carga los PDF en una biblioteca central, los ordena en carpetas y decide qué documentos ve cada estudiante.'],
-  ['users', 'Cuentas creadas por el administrador', 'Cada estudiante recibe un correo y una contraseña. El administrador autoriza, suspende o deshabilita el acceso cuando lo necesita.'],
-  ['highlighter', 'El estudiante trabaja sobre el PDF', 'Resalta, subraya, dibuja y escribe. Sus anotaciones se guardan en su propia capa.'],
+  ['mail', 'Te damos tu acceso', 'Recibes un correo y una contraseña personales. Entras desde el navegador, sin instalar nada.'],
+  ['folder-open', 'Tus apuntes te esperan', 'Encuentras tus documentos ordenados por carpetas. Si dejaste uno a medias, «Continuar leyendo» te lleva a la página donde ibas.'],
+  ['highlighter', 'Estudia a tu manera', 'Resalta lo importante, subraya, escribe notas o dibuja sobre el PDF. Todo se guarda solo y después puedes repasar lo que marcaste.'],
 ]
 const HERRAMIENTAS = [['highlighter', 'Resaltar'], ['underline', 'Subrayar'], ['brush', 'Dibujo libre'], ['pencil', 'Lápiz'],
   ['type', 'Texto'], ['eraser', 'Borrador'], ['undo-2', 'Deshacer y rehacer'], ['save', 'Guardar cambios']]
@@ -56,7 +57,7 @@ export default function Landing() {
       </section>
       <section id="funciones" className="nx-section nx-section--raised">
         <div className="nx-section__head"><h2 className="nx-h1">Cómo funciona</h2>
-          <p className="nx-body nx-muted">Dos roles con espacios distintos. El administrador prepara; el estudiante trabaja.</p></div>
+          <p className="nx-body nx-muted">Entrar y ponerte a estudiar es así de simple.</p></div>
         <div className="nx-features">{FUNCIONES.map(([icono, titulo, texto]) => <div key={titulo} className="nx-feature">
           <span className="nx-feature__icon"><Icon name={icono} size={24} /></span>
           <h3 className="nx-h3">{titulo}</h3><p className="nx-body-sm nx-muted">{texto}</p></div>)}</div>

@@ -23,10 +23,10 @@ export default function Login({ alEntrar }) {
   const [errores, setErrores] = useState({})
   const [aviso, setAviso] = useState(avisoDeSalida)
   const [enviando, setEnviando] = useState(false)
-  // El gato del panel se tapa los ojos mientras se escribe la contraseña y niega con la cabeza si el ingreso falla.
+  // El gato del panel se tapa los ojos mientras se escribe la contraseña y suelta una risita cómplice si el ingreso falla.
   const [enClave, setEnClave] = useState(false)
-  const [niega, setNiega] = useState(false)
-  const negar = () => { setNiega(true); setTimeout(() => setNiega(false), 650) }
+  const [risa, setRisa] = useState(false)
+  const reir = () => { setRisa(true); setTimeout(() => setRisa(false), 2000) }
 
   async function enviar(e) {
     e.preventDefault()
@@ -39,11 +39,11 @@ export default function Login({ alEntrar }) {
     try {
       const r = await iniciarSesion(datos.usuario.trim(), datos.clave, datos.recordar)
       if (r.denegado === 'pendiente') return navigate('/pendiente')
-      if (r.denegado) { negar(); return setAviso({ tipo: 'warning', texto: r.mensaje }) }
+      if (r.denegado) return setAviso({ tipo: 'warning', texto: r.mensaje })
       alEntrar(r.sesion)
     } catch (error) {
       const estado = error.response?.status
-      negar()
+      if (estado === 401) reir()  // solo con correo o contraseña incorrectos, no con cuentas suspendidas o fallas de red
       setAviso({ tipo: 'error', texto: estado === 401
         ? 'Correo o contraseña incorrectos. Revisa los datos que te entregó tu administrador.'
         : mensaje(error) })
@@ -51,7 +51,7 @@ export default function Login({ alEntrar }) {
   }
 
   const cambiar = campo => e => setDatos(d => ({ ...d, [campo]: e.target.value }))
-  return <AuthLayout gato={niega ? 'error' : enClave ? 'tapado' : undefined}>
+  return <AuthLayout gato={risa ? 'risa' : enClave ? 'tapado' : undefined}>
     <form className="nx-auth__form" onSubmit={enviar} noValidate>
       <div className="nx-auth__heading">
         <h1 className="nx-h1">Iniciar sesión</h1>

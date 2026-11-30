@@ -203,3 +203,19 @@
 @media (hover: none) { .nx-hojas__borde { opacity: .9; } }
 /* En teléfonos angostos se quita «Ajustar a la pantalla» para que la barra quepa sin cortar sus menús. */
 @media (max-width: 420px) { .nx-page-controls__ajustar { display: none; } }
+
+/* Paginador del panel lateral (pestañas Índice y Páginas): ‹  2 / 7  › */
+.nx-paginador { display: flex; align-items: stretch; height: 36px; flex: none; overflow: hidden;
+  border: 1px solid var(--nx-border-subtle); border-radius: 10px; background: var(--nx-surface-raised); }
+.nx-paginador__paso { width: 40px; flex: none; display: flex; align-items: center; justify-content: center; padding: 0;
+  border: 0; background: none; color: var(--nx-text-secondary); cursor: pointer; }
+.nx-paginador__paso:hover:not(:disabled) { background: var(--nx-surface-secondary-hover); color: var(--nx-text-primary); }
+.nx-paginador__paso:disabled { color: var(--nx-text-disabled); cursor: default; }
+.nx-paginador__paso:focus-visible { outline: 2px solid var(--nx-border-focus); outline-offset: -2px; }
+.nx-paginador__actual { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px;
+  border-inline: 1px solid var(--nx-border-subtle); font: 400 14px/1 var(--nx-font-text); font-variant-numeric: tabular-nums;
+  color: var(--nx-text-secondary); cursor: text; }
+.nx-paginador__actual input { height: 26px; min-width: 3ch; box-sizing: content-box; padding: 0 4px; border: 0; border-radius: 6px;
+  background: var(--nx-surface-sunken); color: var(--nx-text-primary); font: 600 14px/1 var(--nx-font-text);
+  font-variant-numeric: tabular-nums; text-align: center; }
+.nx-paginador__actual input:focus { outline: 2px solid var(--nx-border-focus); outline-offset: 0; }

@@ -6,7 +6,7 @@ import { APUNTES, JH, PALABRA } from './logoPalabra'
 //
 // variante: «completo» (gato + palabra en línea), «isotipo» (solo el gato) o «apilado» (el gato apoyado en la palabra).
 // tono «claro» es la versión sobre superficies inversas (panel de acceso).
-// vivo activa la respiración y el parpadeo; estado («tapado» o «error») lo usa la pantalla de acceso.
+// vivo activa la respiración y el parpadeo; estado («tapado» o «risa») lo usa la pantalla de acceso.
 
 // El gato se dibuja en una cuadrícula de 64 × 48. Sin libro, ocupa de (10, 10) a (54, 40).
 export function Gato({ libro = true }) {
@@ -21,6 +21,8 @@ export function Gato({ libro = true }) {
           <circle className="nx-gato__ojo" cx="26.6" cy="29" r="1.8" />
           <circle className="nx-gato__ojo" cx="38.6" cy="29" r="1.8" />
         </g>
+        <path className="nx-gato__feliz" d="M23.4 28.6q2.6-3.2 5.2 0M35.4 28.6q2.6-3.2 5.2 0" />
+        <path className="nx-gato__sonrisa" d="M30 31.4q2 2.2 4 0" />
       </g>
     </g>
     {libro && <>
