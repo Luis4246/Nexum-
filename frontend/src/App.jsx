@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { sesion } from './api'
+import { aplicarTema } from './utils/tema'
 import { Spinner } from './components/Feedback'
 import TopNav from './components/TopNav'
 import { useToast } from './components/Toast'
@@ -41,6 +42,9 @@ export default function App() {
     window.addEventListener('salir', salir)
     return () => window.removeEventListener('salir', salir)
   }, [])
+
+  // Al entrar o salir cambia el tema por defecto (los estudiantes, «según la hora»), así que se vuelve a aplicar.
+  useEffect(() => { aplicarTema() }, [usuario])
 
   const inicio = u => u.admin ? '/admin' : '/biblioteca'
   const publicas = ['/', '/ingresar', '/recuperar', '/pendiente']

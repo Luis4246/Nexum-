@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import Icon from '../../components/Icon'
 import { Button } from '../../components/Button'
 import { Dropzone } from '../../components/Carga'
@@ -17,58 +17,9 @@ import { plural } from '../../utils/formato'
 import { TablaClientes, TablaDocumentos } from './Tablas'
 import { accionesRapidas, OverlaysCuenta } from './AccionesCuenta'
 import Avisos from './Avisos'
-import Logo from '../../components/Logo'
-
-const COLORES_CHISPA = ['#E8730F', '#F5B041', '#C0550A', '#FFC86B']
-const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-const temaOscuro = () => document.documentElement.getAttribute('data-theme') === 'dark'
-
-// El gato del saludo lee su libro (los ojos recorren las líneas). Al pasar el mouse por el arco, en tema oscuro
-// una linterna lo ilumina y en tema claro salen estrellitas; si se pasa tres veces seguidas sobre él, se ríe.
-function GatoSaludo() {
-  const arco = useRef(null)
-  const pasadas = useRef([])
-  const ultima = useRef(0)
-  const siguiente = useRef(0)
-  const [risa, setRisa] = useState(false)
-  const [chispas, setChispas] = useState([])
-  useEffect(() => { if (!risa) return; const t = setTimeout(() => setRisa(false), 2000); return () => clearTimeout(t) }, [risa])
-  const mover = e => {
-    const r = arco.current.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top
-    arco.current.style.setProperty('--nx-luz-x', x + 'px')
-    arco.current.style.setProperty('--nx-luz-y', y + 'px')
-    if (temaOscuro() || quieto() || e.timeStamp - ultima.current < 60) return
-    ultima.current = e.timeStamp
-    const id = ++siguiente.current
-    const chispa = { id, x: x + Math.random() * 16 - 8, y: y + Math.random() * 16 - 8, tamano: 8 + Math.random() * 10, color: COLORES_CHISPA[id % COLORES_CHISPA.length] }
-    setChispas(c => [...c.slice(-17), chispa])
-    setTimeout(() => setChispas(c => c.filter(ch => ch.id !== id)), 900)
-  }
-  const pasar = () => {
-    const ahora = Date.now()
-    pasadas.current = [...pasadas.current.filter(t => ahora - t < 3000), ahora]
-    if (pasadas.current.length >= 3) { pasadas.current = []; setRisa(true) }
-  }
-  return <div ref={arco} className="nx-saludo__gato" aria-hidden="true" onPointerMove={mover}>
-    <span className="nx-saludo__cuerpo" onPointerEnter={pasar}><Logo variante="isotipo" ancho={236} decorativo estado={risa ? 'risa' : undefined} className="nx-logo--leyendo" /></span>
-    <span className="nx-saludo__luz" />
-    {chispas.map(ch => <svg key={ch.id} className="nx-saludo__chispa" viewBox="0 0 24 24" width={ch.tamano} height={ch.tamano}
-      style={{ left: ch.x, top: ch.y, color: ch.color }}><path fill="currentColor" d="M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0Z" /></svg>)}
-  </div>
-}
-
-// Saludo según la hora de Lima (zona de la biblioteca), sin importar la zona del equipo.
-const ZONA = 'America/Lima'
-export function saludoDelDia(ahora = new Date()) {
-  const hora = Number(new Intl.DateTimeFormat('es-PE', { timeZone: ZONA, hour: 'numeric', hourCycle: 'h23' }).format(ahora))
-  const saludo = hora >= 5 && hora < 12 ? 'Buenos días' : hora >= 12 && hora < 19 ? 'Buenas tardes' : 'Buenas noches'
-  const fecha = new Intl.DateTimeFormat('es-PE', { timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long' }).format(ahora)
-  return { saludo, fecha }
-}
 
 // A-05 · Inicio del administrador: subir documentos, crear cuentas y lo más reciente de cada lista.
-// Abre con un saludo (fecha, saludo según la hora y estado de la biblioteca) con las cifras del resumen,
-// y muestra avisos cuando hay algo que atender.
+// Agrega las cifras del resumen junto al título y avisos cuando hay algo que atender.
 export default function Inicio() {
   const { datos, error, recargar } = useDatos(async () => {
     const [todo, parametros, resumen] = await Promise.all([cargarTodo(), leerParametros(), leerResumen()])
@@ -84,19 +35,12 @@ export default function Inicio() {
   const recientes = [...documentos].sort((a, b) => b.creado_en.localeCompare(a.creado_en)).slice(0, 4)
   const editando = overlay?.tipo === 'editar' && documentos.find(d => d.id === overlay.id)
   const cerrar = () => setOverlay(null)
-  const { saludo, fecha } = saludoDelDia()
-  const estado = pendientes > 0 ? `Tienes ${plural(pendientes, 'cuenta por autorizar', 'cuentas por autorizar')}` : 'Todo al día en tu biblioteca'
 
   return <main className="nx-page" style={{ gap: 40 }}>
-    <section className="nx-saludo">
-      <div className="nx-saludo__texto">
-        <p className="nx-eyebrow nx-saludo__fecha">{fecha}</p>
-        <h1 className="nx-h1">{saludo}</h1>
-        <p className="nx-body nx-muted">{estado}</p>
-        <dl className="nx-stats nx-saludo__cifras">{cifras.map(([texto, valor]) => <div key={texto}><dt className="nx-caption nx-muted">{texto}</dt><dd className="nx-h2">{valor.toLocaleString('es')}</dd></div>)}</dl>
-      </div>
-      <GatoSaludo />
-    </section>
+    <div className="nx-page__top">
+      <div className="nx-page__title"><h1 className="nx-h1">Inicio</h1><p className="nx-body nx-muted">Sube documentos y crea cuentas para tus estudiantes.</p></div>
+      <dl className="nx-stats">{cifras.map(([texto, valor]) => <div key={texto}><dt className="nx-caption nx-muted">{texto}</dt><dd className="nx-h2">{valor.toLocaleString('es')}</dd></div>)}</dl>
+    </div>
     {(pendientes > 0 || resumen.alertas_dispositivos > 0 || resumen.sin_asignar > 0) && <div className="nx-stack" style={{ gap: 8, marginTop: -16 }}>
       {pendientes > 0 && <InlineAlert type="warning" icon="user-plus" action={<Button variant="text" size="sm" onClick={() => navigate('/admin/estudiantes?filtro=pendiente')}>Revisar</Button>}>
         {pendientes === 1 ? 'Hay 1 cuenta pendiente de autorización.' : `Hay ${pendientes} cuentas pendientes de autorización.`}</InlineAlert>}

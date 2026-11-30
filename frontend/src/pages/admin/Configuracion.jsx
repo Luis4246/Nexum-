@@ -64,8 +64,8 @@ export default function Configuracion() {
     <div className="nx-page__title"><h1 className="nx-h1">Ajustes de tu biblioteca</h1><p className="nx-body nx-muted">Apariencia, acceso de tus estudiantes y actividad reciente.</p></div>
     <section className="nx-card" style={{ maxWidth: 760 }}>
       <div className="nx-section-title"><h2 className="nx-h3">Apariencia</h2>
-        <p className="nx-body-sm nx-muted">Se guarda en este navegador. También puedes cambiarlo desde el menú de tu perfil.</p></div>
-      <fieldset className="nx-option-group" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+        <p className="nx-body-sm nx-muted">Se guarda en este navegador. También puedes cambiarlo desde el menú de tu perfil. «Según la hora» usa la hora de Perú: claro de 06:00 a 19:59 y oscuro de 20:00 a 05:59.</p></div>
+      <fieldset className="nx-option-group" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
         <legend className="nx-sr-only">Tema</legend>
         {TEMAS.map(([v, texto, icono]) => <label key={v} className={'nx-option-card' + (tema === v ? ' nx-option-card--checked' : '')}>
           <input type="radio" name="tema" value={v} checked={tema === v} onChange={() => elegirTema(v)} />

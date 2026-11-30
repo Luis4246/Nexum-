@@ -4,6 +4,7 @@ import { EmptyState, InlineAlert, Spinner } from '../../components/Feedback'
 import { SearchField } from '../../components/Field'
 import Icon from '../../components/Icon'
 import Bienvenida, { bienvenidaVista } from '../../components/Bienvenida'
+import Saludo from '../../components/Saludo'
 import { DocumentCard, FolderTabs } from '../../components/Library'
 import useDatos from '../../hooks/useDatos'
 import { navigate } from '../../router'
@@ -20,7 +21,7 @@ function avisosCerrados() {
 // C-11 · Biblioteca del estudiante. Solo trae los documentos asignados a su cuenta (lo valida el backend).
 // Las carpetas usan las mismas pestañas de A-10 y muestran solo las que tienen documentos del estudiante.
 // Agrega, sin mover lo del diseño: avisos del administrador, racha de estudio, «Continuar leyendo» y el
-// avance de cada documento en su tarjeta.
+// avance de cada documento en su tarjeta. Abre con el saludo según la hora de Perú y el gato lector.
 export default function Biblioteca() {
   const { datos, error } = useDatos(async () => {
     // La racha y los avisos son complementarios: si fallan, la biblioteca se muestra igual.
@@ -58,13 +59,13 @@ export default function Biblioteca() {
     onOpen={() => abrir(d, enCurso ? d.ultima_pagina : 1)} />
 
   return <main className="nx-page">
-    <div className="nx-page__top">
-      <div className="nx-page__title"><h1 className="nx-h1">Mis documentos</h1>
-        <p className="nx-body nx-muted">{docs.length ? `Tienes ${plural(docs.length, 'documento disponible', 'documentos disponibles')} para revisar y anotar.` : 'Todavía no tienes documentos asignados.'}</p>
-        {racha > 0 && <p className="nx-streak"><Icon name="flame" size={16} />{racha === 1 ? 'Estudiaste hoy' : `${racha} días seguidos estudiando`}
-          {!datos.progreso.hoy && <span className="nx-muted"> · estudia hoy para no cortar la racha</span>}</p>}</div>
-      {docs.length > 0 && <div className="nx-page__tools"><SearchField label="Buscar por nombre" placeholder="Buscar por nombre" value={busqueda} onChange={e => setBusqueda(e.target.value)} /></div>}
-    </div>
+    <Saludo>
+      <p className="nx-body nx-muted">{continuar[0]
+        ? `Quedaste en la página ${continuar[0].ultima_pagina || 1} de ${continuar[0].paginas} de «${continuar[0].titulo}».`
+        : docs.length ? `Tienes ${plural(docs.length, 'documento disponible', 'documentos disponibles')} para revisar y anotar.` : 'Todavía no tienes documentos asignados.'}</p>
+      {racha > 0 && <p className="nx-streak"><Icon name="flame" size={16} />{racha === 1 ? 'Estudiaste hoy' : `${racha} días seguidos estudiando`}
+        {!datos.progreso.hoy && <span className="nx-muted"> · estudia hoy para no cortar la racha</span>}</p>}
+    </Saludo>
     {bienvenida && <div className="nx-auth__row nx-alert nx-alert--success" role="status">
       <span className="nx-body-sm">Tu cuenta está activa. Ya puedes abrir, revisar y anotar los documentos que te asignó tu administrador.</span>
       <Button variant="text" size="sm" onClick={cerrarBienvenida}>Entendido</Button></div>}
@@ -74,6 +75,8 @@ export default function Biblioteca() {
       <h2 className="nx-h3">Continuar leyendo</h2>
       <div className="nx-grid-cards">{continuar.map(d => tarjeta(d, true))}</div>
     </section>}
+    <div className="nx-auth__row nx-biblioteca__cabecera"><h2 className="nx-h2">Mis documentos</h2>
+      {docs.length > 0 && <div className="nx-biblioteca__buscar"><SearchField label="Buscar por nombre" placeholder="Buscar por nombre" value={busqueda} onChange={e => setBusqueda(e.target.value)} /></div>}</div>
     {carpetas.length > 0 && <FolderTabs carpetas={carpetas} actual={carpeta} onChange={setCarpeta} total={docs.length} />}
     {visibles.length ? <>
       <p className="nx-caption nx-muted">{plural(visibles.length, 'documento', 'documentos')} · ordenados por fecha de asignación</p>
