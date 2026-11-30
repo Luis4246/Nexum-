@@ -3,7 +3,6 @@ import { mensaje } from '../../api'
 import { Button } from '../../components/Button'
 import { Toggle } from '../../components/Choice'
 import { EmptyState, InlineAlert, Spinner, StatusTag } from '../../components/Feedback'
-import { SelectField } from '../../components/Field'
 import { Avatar, FileTile, FolderTag } from '../../components/Library'
 import { Menu } from '../../components/Menu'
 import { useToast } from '../../components/Toast'
@@ -24,6 +23,12 @@ const AVISOS = {
 }
 
 export const MODOS = { sesion: 'Una sesión a la vez', dispositivo: 'Un dispositivo', libre: 'Libre' }
+// Tarjetas de «Dispositivos»: el modo y una línea que lo explica (mismo comportamiento que se describe en Ajustes).
+const MODOS_DETALLE = [
+  ['sesion', 'Una sesión a la vez', 'Cada inicio de sesión cierra el anterior.'],
+  ['dispositivo', 'Un dispositivo', 'Queda vinculada al primer navegador con el que entra.'],
+  ['libre', 'Libre', 'Sin restricción.'],
+]
 
 // Avance de lectura de un documento asignado: «Página 3 de 6 · 2 anotaciones · abierto hace 2 h».
 function avance(p) {
@@ -39,9 +44,11 @@ function ActividadCuenta({ id }) {
   const [categoria, setCategoria] = useState('')
   const { datos, error } = useDatos(() => actividadCuenta(id, { categoria }), [id, categoria])
   return <section className="nx-card">
-    <div className="nx-auth__row"><h2 className="nx-h3">Actividad</h2>
-      <div style={{ width: 200 }}><SelectField label="Filtrar actividad" hideLabel value={categoria} onChange={e => setCategoria(e.target.value)}>
-        {CATEGORIAS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</SelectField></div></div>
+    <div className="nx-auth__row nx-actividad__cabecera"><h2 className="nx-h3">Actividad</h2>
+      <div className="nx-folder-tabs nx-chips" role="toolbar" aria-label="Filtrar actividad">
+        {CATEGORIAS.map(([v, texto]) => <button key={v} type="button" className="nx-folder-tab" aria-pressed={categoria === v}
+          onClick={() => setCategoria(v)}>{texto}</button>)}
+      </div></div>
     {error && <InlineAlert type="error">{error}</InlineAlert>}
     {!datos ? <Spinner /> : datos.eventos.length ? <ul className="nx-feed">{datos.eventos.map(ev => <li key={ev.id}>
       <span className="nx-body-sm">{textoEvento(ev)}{ev.actor !== 'sistema' && ev.detalle?.cuenta ? <span className="nx-muted"> · por {ev.actor}</span> : null}</span>
@@ -121,11 +128,16 @@ export default function DetalleCliente({ id }) {
         <section className="nx-card">
           <div className="nx-section-title"><h2 className="nx-h3">Dispositivos</h2>
             <p className="nx-caption nx-muted">Desde dónde puede entrar esta cuenta. El modo general se cambia en Ajustes.</p></div>
-          <SelectField label="Modo de acceso de esta cuenta" value={cuenta.modo_acceso} onChange={e => cambiarModo(e.target.value)}
-            help={cuenta.modo_acceso ? 'Esta cuenta tiene un modo propio, distinto del general.' : undefined}>
-            <option value="">Modo general ({MODOS[datos.parametros.modo_acceso]})</option>
-            {Object.entries(MODOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-          </SelectField>
+          <fieldset className="nx-option-group nx-modos">
+            <legend className="nx-field__label">Modo de acceso de esta cuenta</legend>
+            {[['', 'Modo general', `Hoy: ${MODOS[datos.parametros.modo_acceso].toLowerCase()}.`], ...MODOS_DETALLE].map(([v, titulo, texto]) =>
+              <label key={v || 'general'} className={'nx-option-card' + ((cuenta.modo_acceso || '') === v ? ' nx-option-card--checked' : '')}>
+                <input type="radio" name="modo-cuenta" value={v} checked={(cuenta.modo_acceso || '') === v} onChange={() => cambiarModo(v)} />
+                <span className="nx-option-card__dot" aria-hidden="true" />
+                <span><span className="nx-label-strong">{titulo}</span><span className="nx-caption nx-muted" style={{ display: 'block' }}>{texto}</span></span>
+              </label>)}
+            {cuenta.modo_acceso && <p className="nx-caption nx-muted">Esta cuenta tiene un modo propio, distinto del general.</p>}
+          </fieldset>
           {cuenta.vinculada && <div className="nx-kv"><span className="nx-caption nx-muted">Dispositivo vinculado</span>
             <span className="nx-body-sm">{cuenta.dispositivo_nombre || 'Navegador sin nombre'} · desde el {fecha(cuenta.dispositivo_en)}</span>
             <Button variant="secondary" size="sm" icon="lock-open" style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={() => setOverlay({ tipo: 'liberar' })}>Liberar dispositivo</Button></div>}

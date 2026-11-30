@@ -44,6 +44,25 @@ export function FolderTabs({ carpetas, actual, onChange, total, extra }) {
   </div>
 }
 
+// Carpetas grandes (vista «Todos» de Documentos): color, cantidad y las miniaturas de sus primeros documentos.
+// Elegir una equivale a tocar su pestaña en FolderTabs, que sigue siendo el encabezado que organiza.
+export function CarpetasGrandes({ carpetas, documentos, onElegir }) {
+  return <ul className="nx-carpetas-grandes" aria-label="Carpetas">
+    {carpetas.map(c => {
+      const primeros = documentos.filter(d => d.carpeta?.id === c.id).slice(0, 3)
+      return <li key={c.id}><button type="button" className="nx-carpeta-grande" onClick={() => onElegir(c.id)}
+        style={c.color ? { '--nx-dot': `var(--nx-carpeta-${c.color})` } : undefined}>
+        <span className="nx-carpeta-grande__arriba">
+          <span className="nx-carpeta-grande__icono"><Icon name="folder" size={28} /></span>
+          {primeros.length > 0 && <span className="nx-carpeta-grande__hojas" aria-hidden="true">{primeros.map(d => <FileTile key={d.id} miniatura={d.miniatura} />)}</span>}
+        </span>
+        <span className="nx-carpeta-grande__nombre">{c.nombre}</span>
+        <span className="nx-caption nx-muted">{c.cantidad === 1 ? '1 documento' : `${c.cantidad} documentos`}</span>
+      </button></li>
+    })}
+  </ul>
+}
+
 export function FolderTag({ nombre, color }) {
   return <span className="nx-folder-tag"><Icon name="folder" size={14} /><ColorDot color={color} />{nombre}</span>
 }

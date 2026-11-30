@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button, IconButton } from '../../components/Button'
 import { EmptyState, InlineAlert, Spinner } from '../../components/Feedback'
 import { SearchField, SelectField } from '../../components/Field'
-import { FolderTabs } from '../../components/Library'
+import { CarpetasGrandes, FolderTabs } from '../../components/Library'
 import { Menu } from '../../components/Menu'
 import { useToast } from '../../components/Toast'
 import useDatos from '../../hooks/useDatos'
@@ -47,6 +47,8 @@ export default function Documentos({ query = {} }) {
   const { documentos, cuentas, carpetas, parametros } = datos
   const conteo = carpetas.map(c => ({ ...c, cantidad: documentos.filter(d => d.carpeta?.id === c.id).length }))
   const actual = carpetas.find(c => c.id === carpeta)
+  // En «Todos» y sin búsqueda se muestran las carpetas grandes; al elegir una quedan solo sus documentos.
+  const verCarpetas = carpeta === null && !busqueda && carpetas.length > 0
   const editando = overlay?.tipo === 'editar' && documentos.find(d => d.id === overlay.id)
   const cerrar = () => setOverlay(null)
   // Solo cuentan los seleccionados que siguen a la vista con la carpeta y la búsqueda actuales.
@@ -67,6 +69,8 @@ export default function Documentos({ query = {} }) {
         { label: 'Editar carpeta', icon: 'square-pen', onSelect: () => setOverlay({ tipo: 'carpeta', carpeta: actual }) },
         { label: 'Eliminar carpeta', icon: 'trash-2', danger: true, onSelect: () => setOverlay({ tipo: 'borrarCarpeta', carpeta: actual }) }]}
         trigger={p => <IconButton icon="ellipsis" size="sm" label={'Acciones de la carpeta ' + actual.nombre} tooltip={false} {...p} />} />} />}
+    {verCarpetas && <><CarpetasGrandes carpetas={conteo} documentos={documentos} onElegir={setCarpeta} />
+      <h2 className="nx-h3 nx-documentos__todos">Todos los documentos</h2></>}
     <div className="nx-search-row">
       <div className="nx-search-row__search"><SearchField label="Buscar documentos" placeholder="Buscar documentos" value={busqueda} onChange={e => setBusqueda(e.target.value)} /></div>
       <div className="nx-search-row__sort"><SelectField label="Ordenar" hideLabel value={orden} onChange={e => setOrden(e.target.value)}>
