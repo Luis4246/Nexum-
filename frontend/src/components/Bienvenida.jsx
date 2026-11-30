@@ -3,22 +3,27 @@ import { Button } from './Button'
 import Icon from './Icon'
 import Logo from './Logo'
 import { Modal } from './Overlay'
+import { sesion } from '../api'
+import { guardarPreferencias } from '../services/preferencias'
 
 const PASOS = [
   ['book-open', 'Tus documentos', 'Aquí encuentras las guías que te asignó tu administrador, ordenadas por carpeta. «Continuar leyendo» te deja en la página donde quedaste.'],
   ['highlighter', 'Resalta y anota', 'En el visor puedes resaltar, subrayar, dibujar, escribir notas y marcar páginas con la tecla M. Todo se guarda solo.'],
   ['flame', 'Repasa a diario', 'En «Mis resaltados» reúnes todo lo que marcaste, y en «Repaso» tus frases se vuelven tarjetas. Estudiar cada día mantiene tu racha.'],
 ]
-const CLAVE = 'nx-bienvenida-pasos'
-
+// Se guarda en la cuenta: la guía aparece una sola vez por estudiante, no una vez por navegador. Si la sesión
+// todavía no trae preferencias (abierta antes de esta versión), no se muestra hasta saberlo.
 export function bienvenidaVista() {
-  try { return localStorage.getItem(CLAVE) === '1' } catch { return true }
+  const prefs = sesion()?.preferencias
+  let antes = false  // marca de versiones anteriores, que la cuenta adopta al sincronizar
+  try { antes = localStorage.getItem('nx-bienvenida-pasos') === '1' } catch { /* sin almacenamiento */ }
+  return !prefs || prefs.bienvenida === true || antes
 }
 
-// Bienvenida de tres pasos la primera vez que un estudiante entra en este navegador.
+// Bienvenida de tres pasos la primera vez que un estudiante entra (también se puede abrir desde Configuración).
 export default function Bienvenida({ onClose }) {
   const [paso, setPaso] = useState(0)
-  const cerrar = () => { try { localStorage.setItem(CLAVE, '1') } catch { /* sin almacenamiento */ } onClose() }
+  const cerrar = () => { guardarPreferencias({ bienvenida: true }).catch(() => { /* se volverá a mostrar */ }); onClose() }
   const [icono, titulo, texto] = PASOS[paso]
   const ultimo = paso === PASOS.length - 1
   return <Modal size="sm" title="Te damos la bienvenida a JHApuntes" onClose={cerrar} closeOnBackdrop={false} footer={<>

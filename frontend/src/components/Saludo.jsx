@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Logo from './Logo'
 import { fechaDeHoy, useFranja } from '../utils/tema'
+import { animacionesActivas } from '../services/preferencias'
 
 const COLORES_CHISPA = ['#E8730F', '#F5B041', '#C0550A', '#FFC86B']
 const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -8,7 +9,9 @@ const temaOscuro = () => document.documentElement.getAttribute('data-theme') ===
 
 // El gato del saludo lee su libro (los ojos recorren las líneas). Al pasar el mouse por el arco, en tema oscuro
 // una linterna lo ilumina y en tema claro salen estrellitas; si se pasa tres veces seguidas sobre él, se ríe.
+// Si el estudiante apagó las animaciones en Configuración, el gato queda quieto y no reacciona al mouse.
 function GatoSaludo() {
+  const vivo = animacionesActivas()
   const arco = useRef(null)
   const pasadas = useRef([])
   const ultima = useRef(0)
@@ -32,9 +35,9 @@ function GatoSaludo() {
     pasadas.current = [...pasadas.current.filter(t => ahora - t < 3000), ahora]
     if (pasadas.current.length >= 3) { pasadas.current = []; setRisa(true) }
   }
-  return <div ref={arco} className="nx-saludo__gato" aria-hidden="true" onPointerMove={mover}>
-    <span className="nx-saludo__cuerpo" onPointerEnter={pasar}><Logo variante="isotipo" ancho={236} decorativo estado={risa ? 'risa' : undefined} className="nx-logo--leyendo" /></span>
-    <span className="nx-saludo__luz" />
+  return <div ref={arco} className="nx-saludo__gato" aria-hidden="true" onPointerMove={vivo ? mover : undefined}>
+    <span className="nx-saludo__cuerpo" onPointerEnter={vivo ? pasar : undefined}><Logo variante="isotipo" ancho={236} decorativo estado={risa && vivo ? 'risa' : undefined} className={vivo ? 'nx-logo--leyendo' : undefined} /></span>
+    {vivo && <span className="nx-saludo__luz" />}
     {chispas.map(ch => <svg key={ch.id} className="nx-saludo__chispa" viewBox="0 0 24 24" width={ch.tamano} height={ch.tamano}
       style={{ left: ch.x, top: ch.y, color: ch.color }}><path fill="currentColor" d="M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0Z" /></svg>)}
   </div>

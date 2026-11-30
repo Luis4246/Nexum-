@@ -13,6 +13,7 @@ from rest_framework.response import Response
 
 from .contenido import asignados, version_pedida
 from .models import AsignacionDocumento, Aviso, DiaEstudio, Destacado, Documento, Marcador, Repaso
+from .preferencias import nuevas_por_dia
 from .serializers import AvisoSerializer, Calificacion, CarpetaBreve, Marca, MarcadorEntrada, validar
 from .services import registrar, registrar_dia, vigentes
 
@@ -91,7 +92,7 @@ def repaso(request):
     vencidas = todas.filter(repaso__vence__lte=hoy).order_by("repaso__vence", "pk")
     nuevas = todas.filter(repaso__isnull=True).order_by("pk")
     proxima = todas.filter(repaso__vence__gt=hoy).order_by("repaso__vence").values_list("repaso__vence", flat=True).first()
-    lista = [tarjeta_salida(d, False) for d in vencidas[:MAX_VENCIDAS]] + [tarjeta_salida(d, True) for d in nuevas[:MAX_NUEVAS]]
+    lista = [tarjeta_salida(d, False) for d in vencidas[:MAX_VENCIDAS]] + [tarjeta_salida(d, True) for d in nuevas[:nuevas_por_dia(request.user, MAX_NUEVAS)]]
     return Response({"tarjetas": lista, "total": todas.count(), "pendientes": vencidas.count() + nuevas.count(),
                      "proxima": proxima})
 

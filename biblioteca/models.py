@@ -19,6 +19,9 @@ class Usuario(AbstractUser, Fechas):
     version = models.PositiveIntegerField(default=0)
     fallos = models.PositiveIntegerField(default=0)
     bloqueo = models.DateTimeField(null=True)
+    # Preferencias que acompañan a la cuenta en cualquier dispositivo (tema, mascota, repaso, avisos ocultos,
+    # guía de bienvenida). Las claves y valores válidos se revisan en preferencias.py.
+    preferencias = models.JSONField(default=dict, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["es_admin"], condition=Q(es_admin=True), name="un_administrador")]

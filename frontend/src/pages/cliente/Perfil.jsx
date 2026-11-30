@@ -6,10 +6,8 @@ import { Avatar } from '../../components/Library'
 import { useToast } from '../../components/Toast'
 import { StatusTag } from '../../components/Feedback'
 import Icon from '../../components/Icon'
-import { cerrarSesion } from '../../services/sesion'
 import useDatos from '../../hooks/useDatos'
 import { guardarIcono, miBiblioteca, miProgreso } from '../../services/biblioteca'
-import { TEMAS, useTema } from '../../utils/tema'
 
 // Tarjeta «Tu ícono»: el estudiante elige el pelaje y el accesorio del gato que lo representa. Se guarda en su
 // cuenta (lo ve en cualquier equipo y el administrador lo ve en Estudiantes); sin ícono se usan sus iniciales.
@@ -48,7 +46,6 @@ function TuIcono({ usuario }) {
 // C-13 · Perfil, adaptado a los requisitos: el cliente solo consulta sus datos de acceso.
 // No puede editar su perfil ni cambiar su contraseña; eso lo gestiona el administrador.
 export default function Perfil({ usuario }) {
-  const [tema, elegirTema] = useTema()
   const { datos: estudio } = useDatos(async () => {
     const [docs, progreso] = await Promise.all([miBiblioteca(), miProgreso()])
     if ((progreso.icono || '') !== (usuario.icono || '')) actualizarSesion({ icono: progreso.icono || '' })
@@ -69,21 +66,5 @@ export default function Perfil({ usuario }) {
       <h2 className="nx-h3">Tu estudio</h2>
       <dl className="nx-stats nx-stats--tarjeta">{estudio.map(([texto, valor]) => <div key={texto}><dt className="nx-caption nx-muted">{texto}</dt><dd className="nx-h3">{valor}</dd></div>)}</dl>
     </section>}
-    <section className="nx-card">
-      <h2 className="nx-h3">Apariencia</h2>
-      <p className="nx-body-sm nx-muted">Elige cómo se ve JHApuntes en este navegador. «Según la hora» usa la hora de Perú: claro de 06:00 a 19:59 y oscuro de 20:00 a 05:59.</p>
-      <div className="nx-option-group" role="radiogroup" aria-label="Tema">
-        {TEMAS.map(([valor, texto, icono]) => <label key={valor} className={'nx-option-card' + (tema === valor ? ' nx-option-card--checked' : '')}>
-          <input type="radio" name="tema" value={valor} checked={tema === valor} onChange={() => elegirTema(valor)} />
-          <span className="nx-option-card__dot" aria-hidden="true" />
-          <span className="nx-label-strong nx-option-card__text"><Icon name={icono} size={16} />{texto}</span>
-        </label>)}
-      </div>
-    </section>
-    <section className="nx-card">
-      <h2 className="nx-h3">Sesión</h2>
-      <p className="nx-body-sm nx-muted">Cierra la sesión si usas un equipo compartido.</p>
-      <Button variant="secondary" icon="log-out" style={{ alignSelf: 'flex-start' }} onClick={() => cerrarSesion()}>Cerrar sesión</Button>
-    </section>
   </main>
 }

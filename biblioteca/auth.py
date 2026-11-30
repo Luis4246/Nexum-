@@ -84,7 +84,8 @@ def login(request):
     registrar(usuario, "login")
     cuenta = getattr(usuario, "cuenta", None)
     return Response({"access": str(refresh.access_token), "refresh": str(refresh),
-                     "usuario": usuario.username, "admin": usuario.es_admin, "icono": cuenta.icono if cuenta else ""})
+                     "usuario": usuario.username, "admin": usuario.es_admin, "icono": cuenta.icono if cuenta else "",
+                     "preferencias": usuario.preferencias or {}})
 
 
 def controlar_dispositivo(usuario, datos, ahora):

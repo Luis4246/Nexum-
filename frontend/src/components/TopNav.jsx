@@ -16,7 +16,7 @@ export default function TopNav({ rol, nombre, icono, actual, onSalir, onCrearCue
   const activo = ruta => ruta === actual || (ruta !== '/admin' && actual.startsWith(ruta + '/'))
   const cuenta = rol === 'admin'
     ? [{ label: 'Ajustes', icon: 'settings', onSelect: () => navigate('/admin/configuracion') }, 'divider', { label: 'Cerrar sesión', icon: 'log-out', onSelect: onSalir }]
-    : [{ label: 'Perfil', icon: 'user', onSelect: () => navigate('/perfil') }, 'divider', { label: 'Cerrar sesión', icon: 'log-out', onSelect: onSalir }]
+    : [{ label: 'Perfil', icon: 'user', onSelect: () => navigate('/perfil') }, { label: 'Configuración', icon: 'settings', onSelect: () => navigate('/configuracion') }, 'divider', { label: 'Cerrar sesión', icon: 'log-out', onSelect: onSalir }]
   return <header className="nx-topnav">
     <div className="nx-topnav__left">
       <a className="nx-topnav__logo" href={rol === 'admin' ? '#/admin' : '#/biblioteca'} aria-label="JHApuntes, ir al inicio"><Logo ancho={150} /></a>

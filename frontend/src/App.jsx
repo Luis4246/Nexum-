@@ -19,15 +19,17 @@ import BibliotecaCliente from './pages/cliente/Biblioteca'
 import MisResaltados from './pages/cliente/MisResaltados'
 import Perfil from './pages/cliente/Perfil'
 import Repaso from './pages/cliente/Repaso'
+import ConfiguracionEstudiante from './pages/cliente/Configuracion'
 import { leerResumen } from './services/cuentas'
 import { leerRepaso } from './services/biblioteca'
+import { sincronizarPreferencias } from './services/preferencias'
 
 const Visor = React.lazy(() => import('./visor/Visor'))
 
 // Rutas por rol. El backend valida cada petición; esto solo decide qué pantalla mostrar.
 const ADMIN = [['/admin', InicioAdmin], ['/admin/documentos', DocumentosAdmin], ['/admin/estudiantes', Clientes],
   ['/admin/estudiantes/:id', DetalleCliente], ['/admin/configuracion', Configuracion]]
-const CLIENTE = [['/biblioteca', BibliotecaCliente], ['/resaltados', MisResaltados], ['/repaso', Repaso], ['/perfil', Perfil]]
+const CLIENTE = [['/biblioteca', BibliotecaCliente], ['/resaltados', MisResaltados], ['/repaso', Repaso], ['/perfil', Perfil], ['/configuracion', ConfiguracionEstudiante]]
 
 export default function App() {
   const [usuario, setUsuario] = useState(sesion)
@@ -47,11 +49,15 @@ export default function App() {
 
   // Al entrar o salir cambia el tema por defecto (los estudiantes, «según la hora»), así que se vuelve a aplicar.
   useEffect(() => { aplicarTema() }, [usuario])
+  // Las preferencias viven en la cuenta: al entrar (o al abrir la app con la sesión guardada) se traen del servidor
+  // para que el tema, los avisos ocultos y lo demás sean los mismos en cualquier dispositivo.
+  const quien = usuario?.usuario
+  useEffect(() => { if (quien) sincronizarPreferencias().catch(() => { /* se reintenta al volver a abrir la app */ }) }, [quien])
 
   const inicio = u => u.admin ? '/admin' : '/biblioteca'
   const publicas = ['/', '/ingresar', '/recuperar', '/pendiente']
   // Rutas propias de cada rol: un enlace pedido antes de iniciar sesión se respeta solo si es del rol que entra.
-  const delRol = (u, ruta) => u.admin ? ruta.startsWith('/admin') : /^\/(biblioteca|perfil|resaltados|repaso)(\/|\?|$)/.test(ruta)
+  const delRol = (u, ruta) => u.admin ? ruta.startsWith('/admin') : /^\/(biblioteca|perfil|configuracion|resaltados|repaso)(\/|\?|$)/.test(ruta)
   function alEntrar(u) {
     setUsuario(u)
     let destino = null

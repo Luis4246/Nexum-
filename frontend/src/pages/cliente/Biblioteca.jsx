@@ -9,20 +9,20 @@ import { DocumentCard, FolderTabs } from '../../components/Library'
 import useDatos from '../../hooks/useDatos'
 import { navigate } from '../../router'
 import { avisosActivos, miBiblioteca, miProgreso } from '../../services/biblioteca'
+import { guardarPreferencias } from '../../services/preferencias'
+import { useToast } from '../../components/Toast'
+import { mensaje } from '../../api'
 import { fecha, plural, relativo } from '../../utils/formato'
 
 // Avance de lectura de un documento (0 a 1), o null si nunca se abrió.
 const avance = d => d.terminado_en ? 1 : d.abierto_en ? Math.max(d.ultima_pagina || 1, 1) / d.paginas : null
 
-function avisosCerrados() {
-  try { return JSON.parse(localStorage.getItem('nx-avisos-cerrados') || '[]') } catch { return [] }
-}
-
 // C-11 · Biblioteca del estudiante. Solo trae los documentos asignados a su cuenta (lo valida el backend).
 // Las carpetas usan las mismas pestañas de A-10 y muestran solo las que tienen documentos del estudiante.
 // Agrega, sin mover lo del diseño: avisos del administrador, racha de estudio, «Continuar leyendo» y el
 // avance de cada documento en su tarjeta. Abre con el saludo según la hora de Perú y el gato lector.
-export default function Biblioteca() {
+export default function Biblioteca({ usuario }) {
+  const avisar = useToast()
   const { datos, error } = useDatos(async () => {
     // La racha y los avisos son complementarios: si fallan, la biblioteca se muestra igual.
     const [documentos, progreso, avisos] = await Promise.all([miBiblioteca(), miProgreso().catch(() => null), avisosActivos().catch(() => [])])
@@ -31,7 +31,6 @@ export default function Biblioteca() {
   const [carpeta, setCarpeta] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [bienvenida, setBienvenida] = useState(() => !sessionStorage.getItem('nx-bienvenida'))
-  const [cerrados, setCerrados] = useState(avisosCerrados)
   const [pasos, setPasos] = useState(() => !bienvenidaVista())
   const docs = datos?.documentos
   const carpetas = useMemo(() => {
@@ -43,14 +42,14 @@ export default function Biblioteca() {
   const visibles = docs.filter(d => (carpeta === null || d.carpeta?.id === carpeta) && d.titulo.toLowerCase().includes(busqueda.toLowerCase()))
     .sort((a, b) => (b.asignado_en || '').localeCompare(a.asignado_en || ''))
   const continuar = docs.filter(d => d.abierto_en && !d.terminado_en).sort((a, b) => b.abierto_en.localeCompare(a.abierto_en)).slice(0, 4)
+  // Los avisos que el estudiante oculta se guardan en su cuenta: tampoco los ve en otros dispositivos.
+  const cerrados = usuario.preferencias?.avisos_ocultos || []
   const avisos = datos.avisos.filter(a => !cerrados.includes(a.id))
   const racha = datos.progreso?.racha || 0
   const cerrarBienvenida = () => { sessionStorage.setItem('nx-bienvenida', '1'); setBienvenida(false) }
-  const cerrarAviso = id => {
-    const nuevos = [...cerrados, id]
-    try { localStorage.setItem('nx-avisos-cerrados', JSON.stringify(nuevos.slice(-50))) } catch { /* sin almacenamiento */ }
-    setCerrados(nuevos)
-  }
+  const cerrarAviso = id => guardarPreferencias({ avisos_ocultos: [...cerrados.filter(n => n !== id), id].slice(-50) })
+    .catch(e => avisar('No se pudo ocultar el aviso', mensaje(e), 'error'))
+
   const abrir = (d, pagina) => navigate('/biblioteca/' + d.id + (pagina > 1 ? '?pagina=' + pagina : ''))
   const tarjeta = (d, enCurso) => <DocumentCard key={d.id} nombre={d.titulo} miniatura={d.miniatura} progreso={avance(d)}
     etiqueta={d.terminado_en && <span className="nx-tag nx-tag--habilitada">Leído</span>}

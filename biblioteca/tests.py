@@ -458,6 +458,38 @@ class FlujoLocal(APITestCase):
         self.login(ajeno, otra["codigo"], otra["clave"])
         self.pedir(ajeno, "post", url + f"{tarjeta['id']}/", {"calificacion":2}, status=404)
 
+    def test_preferencias_en_la_cuenta(self):
+        tokens = self.habilitar()
+        self.assertEqual(tokens["preferencias"], {})
+        url = "preferencias/"
+        self.assertEqual(self.pedir(self.lector, "get", url), {})
+        self.pedir(self.lector, "patch", url, {"tema": "oscuro", "animaciones": False})
+        self.pedir(self.lector, "patch", url, {"avisos_ocultos": [3, 5], "bienvenida": True})
+        guardadas = {"tema": "oscuro", "animaciones": False, "avisos_ocultos": [3, 5], "bienvenida": True}
+        self.assertEqual(self.pedir(self.lector, "get", url), guardadas)
+        # Otro dispositivo: al iniciar sesión recibe las mismas preferencias.
+        otro = APIClient()
+        self.assertEqual(self.login(otro, self.cuenta["codigo"], self.cuenta["clave"])["preferencias"], guardadas)
+        self.lector = otro  # la sesión anterior se cierra al entrar desde otro equipo
+        for malo in ({"tema": "rosado"}, {"animaciones": "no"}, {"repaso_nuevas": 7}, {"repaso_nuevas": True},
+                     {"avisos_ocultos": ["1"]}, {"avisos_ocultos": list(range(1, 52))}, {"color": "azul"}, {}):
+            self.pedir(self.lector, "patch", url, malo, status=400)
+        self.assertEqual(self.pedir(self.lector, "get", url), guardadas)
+        # El administrador guarda su tema, pero no las preferencias del estudiante.
+        self.pedir(self.client, "patch", url, {"tema": "claro"})
+        self.pedir(self.client, "patch", url, {"animaciones": True}, status=400)
+        self.assertEqual(self.pedir(self.client, "get", url), {"tema": "claro"})
+        self.assertEqual(self.pedir(self.lector, "get", url)["tema"], "oscuro")
+        APIClient().get("/api/" + url).status_code == 401 or self.fail("sin sesión debe pedir autenticación")
+        # Repaso: el estudiante elige cuántas tarjetas nuevas ve por día (nunca más de 15).
+        doc = self.subir()
+        for i in range(6):
+            self.marcar(doc, texto=f"Frase de estudio número {i} bastante larga")
+        self.assertEqual(len(self.pedir(self.lector, "get", "biblioteca/repaso/")["tarjetas"]), 6)
+        self.pedir(self.lector, "patch", url, {"repaso_nuevas": 5})
+        datos = self.pedir(self.lector, "get", "biblioteca/repaso/")
+        self.assertEqual((len(datos["tarjetas"]), datos["pendientes"]), (5, 6))
+
     def test_resaltados_avisos_y_filtros_del_registro(self):
         self.habilitar()
         doc = self.subir()

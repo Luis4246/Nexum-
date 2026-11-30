@@ -2,7 +2,7 @@ from django.urls import path
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
-from . import auth, contenido, cuentas, estudio
+from . import auth, contenido, cuentas, estudio, preferencias
 from .permissions import Administrador, Cliente
 
 
@@ -16,6 +16,7 @@ urlpatterns = [
     ruta("auth/login/", ["POST"], AllowAny, auth.login),
     ruta("auth/refrescar/", ["POST"], AllowAny, auth.refrescar),
     ruta("auth/salir/", ["POST"], IsAuthenticated, auth.salir),
+    ruta("preferencias/", ["GET", "PATCH"], IsAuthenticated, preferencias.preferencias),
     ruta("cuentas/", ["GET", "POST"], Administrador, cuentas.cuentas),
     ruta("cuentas/<int:pk>/", ["PATCH"], Administrador, cuentas.cuenta),
     ruta("cuentas/<int:pk>/actividad/", ["GET"], Administrador, cuentas.actividad),
