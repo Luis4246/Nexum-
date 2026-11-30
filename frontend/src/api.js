@@ -52,6 +52,8 @@ api.interceptors.response.use(res => res, async error => {
 export function mensaje(error) {
   const data = error.response?.data
   if (!data) return error.message
+  // Una página de error (HTML) o texto suelto no se muestra: se explica con el código de la respuesta.
+  if (typeof data !== 'object') return `El servidor respondió con un error inesperado (código ${error.response.status}).`
   if (data.detail) return data.detail
   return Object.values(data).flat().join(' · ')
 }

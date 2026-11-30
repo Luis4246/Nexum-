@@ -52,7 +52,7 @@
 .nx-captura { position: absolute; inset: 0; z-index: 5; touch-action: none; }
 .nx-captura--dibujo { cursor: crosshair; }
 .nx-captura--texto { cursor: text; }
-.nx-entrada-texto { position: absolute; z-index: 6; min-width: 160px; padding: 2px 4px; border: 0; border-radius: 4px; outline: 2px solid var(--nx-border-focus);
+.nx-entrada-texto { position: absolute; z-index: 6; font-size: var(--fuente); min-width: 160px; padding: 2px 4px; border: 0; border-radius: 4px; outline: 2px solid var(--nx-border-focus);
   background: var(--nx-surface-raised); font-family: var(--nx-font-text); font-weight: 500; }
 /* Marca de agua en mosaico: usuario y fecha de apertura repetidos en diagonal por toda la hoja. */
 .nx-agua { position: absolute; inset: 0; z-index: 4; pointer-events: none; user-select: none; opacity: .75; }  /* 0,16 × 0,75 ≈ 0,12, como pide la auditoría */
@@ -219,3 +219,20 @@
   background: var(--nx-surface-sunken); color: var(--nx-text-primary); font: 600 14px/1 var(--nx-font-text);
   font-variant-numeric: tabular-nums; text-align: center; }
 .nx-paginador__actual input:focus { outline: 2px solid var(--nx-border-focus); outline-offset: 0; }
+
+/* Celulares de 320 a 420 px: la barra de páginas y zoom se compacta para caber completa. */
+@media (max-width: 420px) {
+  .nx-page-controls { gap: 0; padding: 2px 4px; max-width: calc(100vw - 16px); box-sizing: border-box; }
+  .nx-page-controls output { min-width: 40px; }
+  .nx-page-controls__divider { margin: 0 2px; }
+}
+/* Barra de herramientas en celulares: completa desde 360 px; en los más angostos se desliza y el borde se difumina como pista. */
+@media (max-width: 420px) { .nx-toolbar { gap: 0; padding: 4px; } }
+@media (max-width: 380px) { .nx-toolbar .nx-icon-btn { width: 38px; } }
+@media (max-width: 350px) {
+  .nx-toolbar { padding-right: 28px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+}
+/* Vista Hojas sin zoom: el deslizamiento horizontal pasa de página (no lo toma el navegador para desplazar
+   ni para «volver atrás»). Con zoom la hoja vuelve a moverse hacia los lados. */
+.nx-hojas--ajustada .nx-hojas__hoja, .nx-hojas--ajustada .nx-hoja { touch-action: pan-y pinch-zoom; }
+:root:has(.nx-visor) { overscroll-behavior-x: none; }

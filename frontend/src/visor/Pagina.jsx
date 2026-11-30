@@ -64,6 +64,7 @@ function Pagina({ pdf, numero, ancho, altoInicial, anotaciones, herramienta, col
       const cv = lienzo.current
       cv.width = Math.floor(viewport.width * densidad); cv.height = Math.floor(viewport.height * densidad)
       render = pagina.render({ canvas: cv, viewport, transform: [densidad, 0, 0, densidad, 0, 0] })
+      render.promise.catch(() => { /* si se cancela al salir, el error se ignora aquí y en dibujar() */ })
       const contenido = await pagina.getTextContent()
       if (cancelado) return
       onTexto?.(contenido.items.some(i => i.str?.trim()))
@@ -254,7 +255,7 @@ function Pagina({ pdf, numero, ancho, altoInicial, anotaciones, herramienta, col
     {conCaptura && <div className={'nx-captura nx-captura--' + captura}
       onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} />}
     {entradaTexto && <input className="nx-entrada-texto" autoFocus aria-label="Texto de la anotación" value={entradaTexto.valor} maxLength={2000}
-      style={{ left: entradaTexto.x * W, top: entradaTexto.y * H, fontSize: fuente, color }}
+      style={{ left: entradaTexto.x * W, top: entradaTexto.y * H, '--fuente': fuente + 'px', color }}
       onChange={e => setEntradaTexto(v => ({ ...v, valor: e.target.value }))} onBlur={confirmarTexto}
       onKeyDown={e => { if (e.key === 'Enter') confirmarTexto(); if (e.key === 'Escape') setEntradaTexto(null) }} />}
   </div>

@@ -31,9 +31,8 @@ export default function Configuracion({ usuario }) {
     <div className="nx-page__title"><h1 className="nx-h1">Configuración</h1></div>
 
     <section className="nx-card">
-      <div className="nx-section-title"><h2 className="nx-h3">Apariencia</h2>
-        <p className="nx-body-sm nx-muted">«Según la hora» usa la hora de Perú: claro de 06:00 a 19:59 y oscuro de 20:00 a 05:59.</p></div>
-      <fieldset className="nx-option-group" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+      <h2 className="nx-h3">Apariencia</h2>
+      <fieldset className="nx-option-group nx-temas">
         <legend className="nx-sr-only">Tema</legend>
         {TEMAS.map(([v, texto, icono]) => <label key={v} className={'nx-option-card' + (tema === v ? ' nx-option-card--checked' : '')}>
           <input type="radio" name="tema" value={v} checked={tema === v} onChange={() => guardar({ tema: v })} />

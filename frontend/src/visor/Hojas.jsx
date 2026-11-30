@@ -17,7 +17,10 @@ export default function Hojas({ total, pagina, ir, proporcion, base, zoom, desli
   }, [])
   useEffect(() => { window.scrollTo(0, 0) }, [pagina])
 
-  const ancho = Math.round(Math.max(200, Math.min(base, (alto - ESPACIO_VERTICAL) / (proporcion || 1.414))) * zoom)
+  // La hoja entera cabe en la altura; en pantallas bajas (celular acostado) eso la dejaría diminuta,
+  // así que ahí se ajusta al ancho y la hoja se recorre deslizando hacia abajo.
+  const bajo = alto - ESPACIO_VERTICAL < 320
+  const ancho = Math.round(Math.max(200, bajo ? base : Math.min(base, (alto - ESPACIO_VERTICAL) / (proporcion || 1.414))) * zoom)
   const anterior = () => pagina > 1 && ir(pagina - 1)
   const siguiente = () => pagina < total && ir(pagina + 1)
 
@@ -43,7 +46,8 @@ export default function Hojas({ total, pagina, ir, proporcion, base, zoom, desli
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) dx < 0 ? siguiente() : anterior()
   }
 
-  return <div className="nx-hojas" onWheel={alGirar} onPointerDown={bajar} onPointerUp={soltar} onPointerCancel={() => { toque.current = null }}>
+  // Con la hoja ajustada (sin zoom) el gesto horizontal es de la app: pasa de página en vez de desplazar.
+  return <div className={'nx-hojas' + (zoom <= 1 ? ' nx-hojas--ajustada' : '')} onWheel={alGirar} onPointerDown={bajar} onPointerUp={soltar} onPointerCancel={() => { toque.current = null }}>
     <IconButton icon="chevron-left" label="Página anterior" tooltip={false} className="nx-hojas__borde nx-hojas__borde--izq" disabled={pagina === 1} onClick={anterior} />
     <div className="nx-hojas__hoja" key={pagina}>{children(ancho)}</div>
     <IconButton icon="chevron-right" label="Página siguiente" tooltip={false} className="nx-hojas__borde nx-hojas__borde--der" disabled={pagina === total} onClick={siguiente} />

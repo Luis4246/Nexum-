@@ -222,7 +222,7 @@
 @media (max-width: 1100px) {
   .nx-home-actions { flex-direction: column; }
   .nx-card--side { width: auto; }
-  .nx-two-cols { grid-template-columns: 1fr; }
+  .nx-two-cols { grid-template-columns: minmax(0, 1fr); }
   .nx-table { overflow-x: auto; }
   .nx-table__row { min-width: 860px; }
 }
@@ -347,3 +347,17 @@
 .nx-segmento--fila { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .nx-segmento--fila > legend { float: left; margin: 0; }
 .nx-segmento--fila .nx-segmento__opcion { min-width: 56px; justify-content: center; }
+
+/* ---------- Celulares angostos (320–430 px): nada debe salirse de la pantalla ---------- */
+@media (max-width: 900px) { .nx-auth { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .nx-auth__main { padding: 32px 20px; }
+  .nx-auth__row { flex-wrap: wrap; }
+  .nx-page__tools { flex-wrap: wrap; }
+  .nx-page__tools > .nx-btn { flex: 1 1 auto; }
+  .nx-detail-head__text { flex-basis: calc(100% - 84px); }  /* nombre y correo arriba; «Editar datos» pasa abajo */
+}
+/* Opciones de tema (Configuración y Ajustes): dos por fila; en celulares, una por fila para que no se corten. */
+.nx-temas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nx-temas .nx-icon { flex: none; }
+@media (max-width: 440px) { .nx-temas { grid-template-columns: minmax(0, 1fr); } }

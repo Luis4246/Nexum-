@@ -432,3 +432,25 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 .nx-swatch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--nx-border-focus); }
 .nx-color-picker { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
 .nx-color-picker > div { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* ---------- Pantallas táctiles: áreas de toque de al menos ~44 px sin cambiar el dibujo ---------- */
+@media (pointer: coarse) {
+  .nx-check, .nx-field__toggle, .nx-swatch, .nx-tarjeta__fuente { position: relative; }
+  .nx-cell--check .nx-check::after, .nx-picker-row .nx-check::after { content: ""; position: absolute; inset: -13px; }
+  .nx-field__toggle::after { content: ""; position: absolute; inset: -12px; }
+  .nx-swatch::after { content: ""; position: absolute; inset: -6px; }
+  .nx-tarjeta__fuente::after { content: ""; position: absolute; inset: -12px 0; }
+  .nx-toggle { min-height: 44px; }
+  .nx-folder-tabs.nx-chips .nx-folder-tab { height: 36px; }
+  .nx-paginador__paso { min-height: 44px; }
+  .nx-auth__row .nx-check { min-height: 44px; }
+  .nx-landing__links a { padding: 14px 4px; }
+}
+/* Sin mouse (celulares y tablets) las etiquetas emergentes no aportan: al tocar quedarían fijas y muestran atajos de teclado. */
+@media (hover: none) { .nx-tip__label { display: none; } }
+/* iPhone/iPad: Safari acerca la pantalla al tocar un campo con letra menor a 16 px. En pantallas táctiles los campos
+   usan 16 px (la nota del visor, al menos 16 px mientras se escribe; luego se dibuja a su tamaño en la hoja). */
+@media (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not(.nx-entrada-texto), select, textarea { font-size: 16px !important; }
+  .nx-entrada-texto { font-size: max(16px, var(--fuente)); }
+}
