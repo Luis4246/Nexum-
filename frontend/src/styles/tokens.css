@@ -6,6 +6,10 @@
   color-scheme: light;
 
   /* Marca */
+  --nx-gato-linea: #2B1B11;   /* logo: contorno del gato */
+  --nx-gato-cara: #FFF8F1;    /* logo: lentes y hojas del libro */
+  --nx-gato-acento: #E8730F;  /* logo: pelaje y patas */
+  --nx-logo-jh: #C0550A;      /* logo: «JH» de la palabra */
   --nx-brand-orange: #E8730F;
   --nx-brand-navy: #4A2108;       /* rol «marca oscura»: íconos y textos sobre superficies de acento */
   --nx-brand-violet: #C0550A;     /* rol «acento»: indicadores, progreso y selección */
@@ -121,6 +125,10 @@
 /* Modo oscuro: los mismos roles con los valores oscuros de la paleta de JHApuntes. */
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --nx-gato-linea: #1C0F06;
+  --nx-gato-cara: #F7EDE3;
+  --nx-gato-acento: #F28A2E;
+  --nx-logo-jh: #F9A85A;
   --nx-brand-orange: #F28A2E;
   --nx-brand-navy: #FBB574;
   --nx-brand-violet: #F59A3C;

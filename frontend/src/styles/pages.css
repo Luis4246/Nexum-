@@ -4,7 +4,10 @@
 .nx-auth { display: grid; grid-template-columns: 560px 1fr; min-height: 100vh; background: var(--nx-surface-base); }
 .nx-auth__brand { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
   padding: 64px; background: var(--nx-surface-inverse); color: var(--nx-text-on-inverse); }
-.nx-auth__mark { position: absolute; right: -76px; bottom: -60px; opacity: .08; pointer-events: none; }
+.nx-auth__logo { align-self: center; margin-top: clamp(16px, 9vh, 112px); border-radius: var(--nx-radius-md); }
+.nx-auth__logo:focus-visible { outline: 2px solid var(--nx-border-focus); outline-offset: 8px; }
+.nx-auth__gato { display: block; }
+.nx-auth__logo-movil { display: none; }
 .nx-auth__message { position: absolute; left: 64px; top: min(760px, calc(100% - 200px)); display: flex; flex-direction: column; gap: 12px; width: 440px; }
 .nx-auth__message p { color: var(--nx-text-on-inverse-muted); max-width: 400px; }
 .nx-auth__main { display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
@@ -73,6 +76,15 @@
 .nx-page__tools { display: flex; align-items: center; gap: 12px; }
 /* Cifras del resumen junto al título (inicio del administrador y perfil). */
 .nx-stats { display: flex; gap: 32px; margin: 0; }
+/* Saludo del Inicio del administrador. */
+.nx-saludo { display: flex; align-items: stretch; justify-content: space-between; gap: 32px; padding: 32px 40px 0; overflow: hidden;
+  border: 1px solid var(--nx-border-subtle); border-radius: var(--nx-radius-lg); background: var(--nx-surface-raised); }
+.nx-saludo__texto { display: flex; flex-direction: column; gap: 8px; padding-bottom: 32px; min-width: 0; }
+.nx-saludo__texto > * { margin: 0; }
+.nx-saludo__fecha { color: var(--nx-text-link); letter-spacing: 0.08em; }
+.nx-saludo__cifras { margin-top: 16px; flex-wrap: wrap; gap: 16px 32px; }
+.nx-saludo__gato { display: flex; align-items: flex-end; justify-content: center; flex: none; align-self: flex-end; width: 300px; height: 200px;
+  border-radius: 150px 150px 0 0; background: var(--nx-surface-accent); }
 .nx-stats > div { display: flex; flex-direction: column; gap: 2px; }
 .nx-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
 .nx-stats--tarjeta { flex-wrap: wrap; gap: 16px 32px; }
@@ -90,7 +102,9 @@
 @media (max-width: 900px) {
   .nx-auth { grid-template-columns: 1fr; }
   .nx-auth__brand { padding: 24px; min-height: 0; }
-  .nx-auth__message, .nx-auth__mark { display: none; }
+  .nx-auth__message, .nx-auth__gato { display: none; }
+  .nx-auth__logo { align-self: flex-start; margin-top: 0; }
+  .nx-auth__logo-movil { display: block; }
   .nx-auth__main { align-items: flex-start; }
 }
 @media (max-width: 640px) {
@@ -103,6 +117,8 @@
   .nx-page { padding: 24px 20px 48px; }
   .nx-page__top { flex-direction: column; align-items: stretch; }
   .nx-stats { flex-wrap: wrap; gap: 16px 24px; }
+  .nx-saludo { padding: 24px 24px 0; }
+  .nx-saludo__gato { display: none; }
   .nx-page__tools .nx-field { width: 100%; }
   .nx-grid-cards { grid-template-columns: 1fr; }
 }
@@ -156,14 +172,6 @@
 /* ---------- Etapa 6 · Herramientas de estudio y del autor ---------- */
 .nx-navlink__cuenta { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px;
   border-radius: 9px; background: var(--nx-action-primary); color: var(--nx-action-primary-text); font: 600 11px/1 var(--nx-font-text); }
-.nx-buscar-global { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 10px; border: 0; border-radius: var(--nx-radius-sm);
-  background: var(--nx-surface-sunken); color: var(--nx-text-secondary); font: 400 13px/16px var(--nx-font-text); cursor: pointer; }
-.nx-buscar-global:hover { color: var(--nx-text-primary); }
-.nx-buscar-global:focus-visible { outline: 2px solid var(--nx-border-focus); outline-offset: 2px; }
-.nx-buscar-global kbd, .nx-paleta__campo kbd { padding: 1px 6px; border-radius: 4px; background: var(--nx-surface-raised); box-shadow: inset 0 -1px 0 var(--nx-border-strong);
-  font: 500 11px/16px var(--nx-font-text); color: var(--nx-text-secondary); }
-@media (max-width: 1000px) { .nx-buscar-global__texto, .nx-buscar-global kbd { display: none; } .nx-buscar-global { padding: 0 8px; } }
-
 /* Mis resaltados */
 .nx-color-filter { display: flex; align-items: center; gap: 4px; }
 .nx-resaltados { display: flex; flex-direction: column; gap: 12px; }
@@ -212,22 +220,15 @@
 /* Bienvenida */
 .nx-bienvenida { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .nx-bienvenida h3 { margin: 0; }
+.nx-bienvenida__cabecera { display: flex; align-items: flex-end; justify-content: space-between; align-self: stretch; }
+.nx-bienvenida__gato { display: flex; align-items: flex-end; justify-content: center; width: 156px; height: 100px;
+  border-radius: 78px 78px 12px 12px; background: var(--nx-surface-accent); }
 .nx-bienvenida p { margin: 0; }
 .nx-bienvenida__pasos { display: flex; gap: 6px; margin-top: 6px; }
 .nx-bienvenida__pasos i { width: 8px; height: 8px; border-radius: 50%; background: var(--nx-border-strong); }
 .nx-bienvenida__pasos i.activo { width: 20px; border-radius: 4px; background: var(--nx-brand-orange); }
 
 /* Paleta de comandos */
-.nx-paleta { align-self: flex-start; width: min(640px, calc(100vw - 32px)); margin-top: 12vh; border-radius: var(--nx-radius-lg); background: var(--nx-surface-raised);
-  box-shadow: var(--nx-elevation-overlay); overflow: hidden; }
-.nx-paleta__campo { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 56px; color: var(--nx-text-secondary); box-shadow: inset 0 -1px 0 var(--nx-border-subtle); }
-.nx-paleta__campo input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: 400 16px/24px var(--nx-font-text); color: var(--nx-text-primary); }
-.nx-paleta__lista { max-height: min(420px, 60vh); overflow: auto; padding: 8px; }
-.nx-paleta__grupo { padding: 8px 8px 4px; }
-.nx-paleta__opcion { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: var(--nx-radius-sm); cursor: pointer; color: var(--nx-text-secondary); }
-.nx-paleta__opcion[aria-selected="true"] { background: var(--nx-surface-selected); color: var(--nx-text-primary); }
-.nx-paleta__texto { display: flex; flex-direction: column; flex: 1; min-width: 0; color: var(--nx-text-primary); }
-.nx-paleta__vacio { padding: 16px 8px; margin: 0; }
 
 /* Avisos (Inicio del administrador) */
 .nx-avisos { display: flex; flex-direction: column; gap: 16px; }

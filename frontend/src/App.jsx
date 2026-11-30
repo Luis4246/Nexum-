@@ -18,7 +18,6 @@ import BibliotecaCliente from './pages/cliente/Biblioteca'
 import MisResaltados from './pages/cliente/MisResaltados'
 import Perfil from './pages/cliente/Perfil'
 import Repaso from './pages/cliente/Repaso'
-import Paleta from './components/Paleta'
 import { leerResumen } from './services/cuentas'
 import { leerRepaso } from './services/biblioteca'
 
@@ -33,7 +32,6 @@ export default function App() {
   const [usuario, setUsuario] = useState(sesion)
   const [crear, setCrear] = useState(false)
   const [version, setVersion] = useState(0)
-  const [paleta, setPaleta] = useState(false)
   const [pendientes, setPendientes] = useState(0)
   const ruta = useRoute()
   const avisar = useToast()
@@ -78,16 +76,6 @@ export default function App() {
     return () => { activo = false }
   }, [usuario, ruta.path, version])
 
-  // Ctrl+K abre la paleta de comandos del administrador (fuera de la vista previa de documentos).
-  useEffect(() => {
-    if (!usuario?.admin) return
-    const tecla = e => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !/^\/admin\/documentos\/\d/.test(location.hash.slice(1))) { e.preventDefault(); setPaleta(p => !p) }
-    }
-    window.addEventListener('keydown', tecla)
-    return () => window.removeEventListener('keydown', tecla)
-  }, [usuario])
-
   async function salir() {
     try { await cerrarSesion() } catch { /* la sesión local se cierra igual */ }
     avisar('Sesión cerrada', '', 'info')
@@ -116,9 +104,8 @@ export default function App() {
   }
   return <>
     <TopNav rol={usuario.admin ? 'admin' : 'cliente'} nombre={usuario.admin ? 'Administrador' : usuario.usuario} actual={ruta.path}
-      onSalir={salir} onCrearCuenta={() => setCrear(true)} pendientes={pendientes} onBuscar={() => setPaleta(true)} />
+      onSalir={salir} onCrearCuenta={() => setCrear(true)} pendientes={pendientes} />
     {Pagina ? <Pagina key={ruta.path + JSON.stringify(ruta.query) + version} {...params} query={ruta.query} usuario={usuario} /> : <Spinner />}
-    {paleta && <Paleta onClose={() => setPaleta(false)} onCrearCuenta={() => { setPaleta(false); setCrear(true) }} />}
     {crear && <CrearCuenta onClose={() => setCrear(false)} onCreada={c => { setCrear(false); setVersion(v => v + 1); navigate('/admin/estudiantes/' + c.id) }} />}
   </>
 }

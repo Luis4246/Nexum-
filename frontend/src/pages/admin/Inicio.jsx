@@ -17,9 +17,20 @@ import { plural } from '../../utils/formato'
 import { TablaClientes, TablaDocumentos } from './Tablas'
 import { accionesRapidas, OverlaysCuenta } from './AccionesCuenta'
 import Avisos from './Avisos'
+import Logo from '../../components/Logo'
+
+// Saludo según la hora de Lima (zona de la biblioteca), sin importar la zona del equipo.
+const ZONA = 'America/Lima'
+export function saludoDelDia(ahora = new Date()) {
+  const hora = Number(new Intl.DateTimeFormat('es-PE', { timeZone: ZONA, hour: 'numeric', hourCycle: 'h23' }).format(ahora))
+  const saludo = hora >= 5 && hora < 12 ? 'Buenos días' : hora >= 12 && hora < 19 ? 'Buenas tardes' : 'Buenas noches'
+  const fecha = new Intl.DateTimeFormat('es-PE', { timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long' }).format(ahora)
+  return { saludo, fecha }
+}
 
 // A-05 · Inicio del administrador: subir documentos, crear cuentas y lo más reciente de cada lista.
-// Agrega las cifras del resumen junto al título y avisos cuando hay algo que atender.
+// Abre con un saludo (fecha, saludo según la hora y estado de la biblioteca) con las cifras del resumen,
+// y muestra avisos cuando hay algo que atender.
 export default function Inicio() {
   const { datos, error, recargar } = useDatos(async () => {
     const [todo, parametros, resumen] = await Promise.all([cargarTodo(), leerParametros(), leerResumen()])
@@ -35,12 +46,19 @@ export default function Inicio() {
   const recientes = [...documentos].sort((a, b) => b.creado_en.localeCompare(a.creado_en)).slice(0, 4)
   const editando = overlay?.tipo === 'editar' && documentos.find(d => d.id === overlay.id)
   const cerrar = () => setOverlay(null)
+  const { saludo, fecha } = saludoDelDia()
+  const estado = pendientes > 0 ? `Tienes ${plural(pendientes, 'cuenta por autorizar', 'cuentas por autorizar')}` : 'Todo al día en tu biblioteca'
 
   return <main className="nx-page" style={{ gap: 40 }}>
-    <div className="nx-page__top">
-      <div className="nx-page__title"><h1 className="nx-h1">Inicio</h1><p className="nx-body nx-muted">Sube documentos y crea cuentas para tus estudiantes.</p></div>
-      <dl className="nx-stats">{cifras.map(([texto, valor]) => <div key={texto}><dt className="nx-caption nx-muted">{texto}</dt><dd className="nx-h2">{valor.toLocaleString('es')}</dd></div>)}</dl>
-    </div>
+    <section className="nx-saludo">
+      <div className="nx-saludo__texto">
+        <p className="nx-eyebrow nx-saludo__fecha">{fecha}</p>
+        <h1 className="nx-h1">{saludo}</h1>
+        <p className="nx-body nx-muted">{estado}</p>
+        <dl className="nx-stats nx-saludo__cifras">{cifras.map(([texto, valor]) => <div key={texto}><dt className="nx-caption nx-muted">{texto}</dt><dd className="nx-h2">{valor.toLocaleString('es')}</dd></div>)}</dl>
+      </div>
+      <div className="nx-saludo__gato" aria-hidden="true"><Logo variante="isotipo" ancho={236} decorativo /></div>
+    </section>
     {(pendientes > 0 || resumen.alertas_dispositivos > 0 || resumen.sin_asignar > 0) && <div className="nx-stack" style={{ gap: 8, marginTop: -16 }}>
       {pendientes > 0 && <InlineAlert type="warning" icon="user-plus" action={<Button variant="text" size="sm" onClick={() => navigate('/admin/estudiantes?filtro=pendiente')}>Revisar</Button>}>
         {pendientes === 1 ? 'Hay 1 cuenta pendiente de autorización.' : `Hay ${pendientes} cuentas pendientes de autorización.`}</InlineAlert>}

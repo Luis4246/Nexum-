@@ -8,8 +8,10 @@ import useDatos from '../../hooks/useDatos'
 import { guardarParametros, leerAuditoria, leerParametros, listarCuentas } from '../../services/cuentas'
 import { CATEGORIAS, textoEvento } from '../../utils/actividad'
 import { fechaHora, nombreCuenta } from '../../utils/formato'
+import { TEMAS, useTema } from '../../utils/tema'
+import Icon from '../../components/Icon'
 
-// Funciones del backend sin pantalla en Figma: parámetros, modo de acceso y registro de actividad.
+// Funciones del backend sin pantalla en Figma: apariencia, parámetros, modo de acceso y registro de actividad.
 // Se presentan con los mismos componentes del diseño.
 const MODOS = [
   ['sesion', 'Una sesión a la vez', 'Se puede entrar desde cualquier equipo, pero cada inicio de sesión cierra la sesión anterior. Nadie queda bloqueado y compartir una cuenta se vuelve impráctico.'],
@@ -30,6 +32,7 @@ export default function Configuracion() {
   const [ocupado, setOcupado] = useState(false)
   const [errorMax, setErrorMax] = useState('')
   const avisar = useToast()
+  const [tema, elegirTema] = useTema()
   const eventos = [...(primeros || []), ...mas]
   const valor = max ?? parametros?.max_mb ?? ''
   const modoActual = modo ?? parametros?.modo_acceso
@@ -56,7 +59,19 @@ export default function Configuracion() {
   }
 
   return <main className="nx-page">
-    <div className="nx-page__title"><h1 className="nx-h1">Configuración</h1><p className="nx-body nx-muted">Parámetros de la plataforma, acceso de los estudiantes y registro de actividad.</p></div>
+    <div className="nx-page__title"><h1 className="nx-h1">Configuración</h1><p className="nx-body nx-muted">Apariencia, parámetros de la plataforma, acceso de los estudiantes y registro de actividad.</p></div>
+    <section className="nx-card" style={{ maxWidth: 760 }}>
+      <div className="nx-section-title"><h2 className="nx-h3">Apariencia</h2>
+        <p className="nx-body-sm nx-muted">Se guarda en este navegador. También puedes cambiarlo desde el menú de tu perfil.</p></div>
+      <fieldset className="nx-option-group" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+        <legend className="nx-sr-only">Tema</legend>
+        {TEMAS.map(([v, texto, icono]) => <label key={v} className={'nx-option-card' + (tema === v ? ' nx-option-card--checked' : '')}>
+          <input type="radio" name="tema" value={v} checked={tema === v} onChange={() => elegirTema(v)} />
+          <span className="nx-option-card__dot" aria-hidden="true" />
+          <span className="nx-label-strong" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Icon name={icono} size={16} />{v === 'sistema' ? 'Como el sistema' : texto}</span>
+        </label>)}
+      </fieldset>
+    </section>
     <form className="nx-card" style={{ maxWidth: 560 }} onSubmit={guardar} noValidate>
       <h2 className="nx-h3">Documentos</h2>
       {parametros ? <TextField label="Tamaño máximo por PDF (MB)" type="number" min="1" max="1024" value={valor} onChange={e => setMax(e.target.value)} error={errorMax}

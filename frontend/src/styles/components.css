@@ -340,15 +340,36 @@ textarea.nx-textarea:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nx-bo
 .nx-section-title { display: flex; flex-direction: column; gap: 2px; }
 @media (max-width: 640px) { .nx-form-grid, .nx-option-group { grid-template-columns: 1fr; } }
 
-/* Logo provisional de JHApuntes (isotipo + nombre). */
-.nx-logo { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.nx-logo__mark { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 28%;
-  background: var(--nx-action-primary); color: var(--nx-action-primary-text); font-family: var(--nx-font-title); font-weight: 700; letter-spacing: -0.02em; }
-.nx-logo__word { font-family: var(--nx-font-title); font-weight: 700; letter-spacing: -0.01em; line-height: 1; color: var(--nx-brand-violet); }
-.nx-logo__word > span { color: var(--nx-text-primary); }
-.nx-logo--claro .nx-logo__word { color: var(--nx-brand-orange); }
-.nx-logo--claro .nx-logo__word > span { color: var(--nx-text-on-inverse); }
-.nx-logo--isotipo.nx-logo--claro .nx-logo__mark { background: var(--nx-text-on-inverse); color: var(--nx-surface-inverse); }
+/* Logo de JHApuntes: gato estudioso + palabra. Mismo dibujo en claro y oscuro; solo cambian las variables. */
+.nx-logo { display: block; flex: none; overflow: visible; }
+.nx-logo--claro { --nx-gato-linea: #1C0F06; --nx-gato-cara: #F7EDE3; --nx-gato-acento: #F28A2E; --nx-logo-jh: #F9A85A; --nx-logo-texto: var(--nx-text-on-inverse); }
+.nx-logo__jh { fill: var(--nx-logo-jh); }
+.nx-logo__texto { fill: var(--nx-logo-texto, var(--nx-text-primary)); }
+.nx-gato__piel, .nx-gato__pata { fill: var(--nx-gato-acento); }
+.nx-gato__lente, .nx-gato__hoja { fill: var(--nx-gato-cara); }
+.nx-gato__piel, .nx-gato__pata, .nx-gato__lente, .nx-gato__hoja { stroke: var(--nx-gato-linea); stroke-width: 2.4; stroke-linejoin: round; }
+.nx-gato__trazo { fill: none; stroke: var(--nx-gato-linea); stroke-width: 2.4; stroke-linecap: round; }
+.nx-gato__ojo { fill: var(--nx-gato-linea); }
+
+/* Gato vivo (pantallas de acceso): respira, parpadea, mira el puntero y se tapa los ojos con la contraseña.
+   --nx-mirar-x, --nx-mirar-y y --nx-giro los fija la pantalla según la posición del puntero. */
+.nx-logo--vivo .nx-gato__cuerpo { transform-box: view-box; transform-origin: 32px 36px; transform: rotate(var(--nx-giro, 0deg)); transition: transform .3s ease-out; }
+.nx-logo--vivo .nx-gato__cabeza { animation: nx-respira 3.6s ease-in-out infinite; }
+.nx-logo--vivo .nx-gato__pupilas { transform: translate(var(--nx-mirar-x, 0px), var(--nx-mirar-y, 0px)); transition: transform .15s ease-out; }
+.nx-logo--vivo .nx-gato__ojo { transform-box: fill-box; transform-origin: center; animation: nx-parpadeo 5.5s infinite; }
+.nx-logo--vivo .nx-gato__pata { transform-box: fill-box; transform-origin: center; vector-effect: non-scaling-stroke; transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
+.nx-logo--tapado .nx-gato__pata--izq { transform: translate(4.2px, -8.2px) rotate(-14deg) scale(1.75, 1.6); }
+.nx-logo--tapado .nx-gato__pata--der { transform: translate(-4.2px, -8.2px) rotate(14deg) scale(1.75, 1.6); }
+.nx-logo--tapado .nx-gato__pupilas { opacity: 0; }
+.nx-logo--tapado .nx-gato__cuerpo { transform: rotate(0deg); }
+.nx-logo--error .nx-gato__cuerpo { animation: nx-niega .55s ease-in-out; }
+@keyframes nx-respira { 50% { transform: translateY(-0.7px); } }
+@keyframes nx-parpadeo { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes nx-niega { 20% { transform: rotate(-7deg); } 45% { transform: rotate(6deg); } 70% { transform: rotate(-4deg); } 100% { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .nx-logo--vivo .nx-gato__cabeza, .nx-logo--vivo .nx-gato__ojo, .nx-logo--error .nx-gato__cuerpo { animation: none; }
+  .nx-logo--vivo .nx-gato__cuerpo, .nx-logo--vivo .nx-gato__pupilas, .nx-logo--vivo .nx-gato__pata { transition: none; }
+}
 
 /* Muestras de color (visor y selector de color de carpeta). */
 .nx-swatch { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }

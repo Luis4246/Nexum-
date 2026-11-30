@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from './Button'
 import Icon from './Icon'
+import Logo from './Logo'
 import { Modal } from './Overlay'
 
 const PASOS = [
@@ -25,7 +26,10 @@ export default function Bienvenida({ onClose }) {
     {paso > 0 && <Button variant="secondary" onClick={() => setPaso(p => p - 1)}>Anterior</Button>}
     <Button onClick={() => ultimo ? cerrar() : setPaso(p => p + 1)}>{ultimo ? 'Empezar' : 'Siguiente'}</Button></>}>
     <div className="nx-bienvenida" aria-live="polite">
-      <span className="nx-feature__icon"><Icon name={icono} size={24} /></span>
+      <div className="nx-bienvenida__cabecera">
+        <span className="nx-feature__icon"><Icon name={icono} size={24} /></span>
+        <span className="nx-bienvenida__gato"><Logo variante="isotipo" ancho={120} decorativo /></span>
+      </div>
       <h3 className="nx-h3">{titulo}</h3>
       <p className="nx-body-sm nx-muted">{texto}</p>
       <span className="nx-bienvenida__pasos" aria-label={`Paso ${paso + 1} de ${PASOS.length}`}>

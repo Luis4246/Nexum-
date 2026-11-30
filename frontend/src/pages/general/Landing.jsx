@@ -24,7 +24,7 @@ export default function Landing() {
   const entrar = () => navigate('/ingresar')
   return <div>
     <header className="nx-landing__nav">
-      <Logo ancho={132} />
+      <Logo ancho={160} />
       <nav className="nx-landing__links" aria-label="Secciones"><a href="#funciones" onClick={e => { e.preventDefault(); document.getElementById('funciones').scrollIntoView({ behavior: 'smooth' }) }}>Funciones</a>
         <a href="#herramientas" onClick={e => { e.preventDefault(); document.getElementById('herramientas').scrollIntoView({ behavior: 'smooth' }) }}>Herramientas PDF</a></nav>
       <div className="nx-landing__actions"><Contacto variant="text" size="sm">Contacto</Contacto><Button size="sm" onClick={entrar}>Iniciar sesión</Button></div>

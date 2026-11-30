@@ -30,7 +30,7 @@ export default function Documentos({ query = {} }) {
   const [carpeta, setCarpeta] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [orden, setOrden] = useState('recientes')
-  // ?subir=1 (por ejemplo, desde la paleta Ctrl+K) abre directamente la ventana de carga.
+  // ?subir=1 abre directamente la ventana de carga (sirve para enlazar a esa acción).
   const [overlay, setOverlay] = useState(() => query.subir ? { tipo: 'subir' } : null)
   const avisar = useToast()
   const [seleccion, seleccionar, limpiar] = useSeleccion()
