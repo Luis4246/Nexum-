@@ -40,9 +40,7 @@ export default function MisResaltados() {
 
   return <main className="nx-page">
     <div className="nx-page__top">
-      <div className="nx-page__title"><h1 className="nx-h1">Mis resaltados</h1>
-        <p className="nx-body nx-muted">{total ? `${plural(total, 'elemento', 'elementos')} en ${plural(grupos.length, 'guía', 'guías')}. Toca uno para abrir el documento en esa página.`
-          : 'Aquí aparecerá todo lo que resaltes, subrayes, anotes o marques en tus documentos.'}</p></div>
+      <div className="nx-page__title"><h1 className="nx-h1">Mis resaltados</h1></div>
       {total > 0 && <div className="nx-page__tools"><SearchField label="Buscar en mis resaltados" placeholder="Buscar en mis resaltados" value={busqueda} onChange={e => setBusqueda(e.target.value)} /></div>}
     </div>
     {total > 0 && <div className="nx-filter-row">
