@@ -1,4 +1,4 @@
-# NEXUM
+# JHApuntes
 
 Plataforma privada de gestión y anotación de PDF, con dos roles: administrador y cliente. El backend Django utiliza SQLite y almacena los archivos en `privado/`. El panel React se encuentra en `frontend/`. La aplicación Django `biblioteca/` concentra los modelos, la autenticación, los permisos, los servicios y las rutas bajo `/api/`.
 
