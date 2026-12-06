@@ -28,6 +28,7 @@ function Miniatura({ pdf, numero, cache, proporcion }) {
         tarea = pagina.render({ canvas: cv, viewport: vista })
         await tarea.promise
         const url = cv.toDataURL('image/jpeg', 0.7)
+        cv.width = 0; cv.height = 0  // suelta la memoria del lienzo temporal (importante en iPhone y iPad)
         cache.set(numero, url)
         if (activo) setSrc(url)
       } catch { /* la miniatura es opcional: queda el número de página */ }

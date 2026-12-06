@@ -8,6 +8,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; }
+/* iPhone: que Safari no agrande el texto al girar el celular. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* iPhone y iPad: tocar dos veces seguidas un botón no debe acercar la pantalla. */
+button, a, label, input, select, textarea, summary, [role=button], [role=tab], [role=menuitem], [role=switch] { touch-action: manipulation; }
 body {
   background: var(--nx-surface-base);
   color: var(--nx-text-primary);

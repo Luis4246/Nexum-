@@ -1,16 +1,21 @@
-import { memo, useEffect, useId, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { TextLayer } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { anotacionesEn, coincidencias, NOMBRES_MARCADOR, rangoDePalabras, rectangulosDeRango, textoDePagina } from './geometria'
 
 // Grosor de cada herramienta de trazo, relativo al ancho de la página (S, M, L).
 export const GROSORES = { dibujo: [0.008, 0.012, 0.018], lapiz: [0.0015, 0.0025, 0.004] }
 const TAMANO_TEXTO = 13 / 680   // 13 px con la página a 680 px (100 %), como en el diseño.
-// Tope de píxeles del lienzo: Safari en iPad no dibuja lienzos de más de unos 16,7 millones de píxeles.
-export const MAX_PIXELES = 16_000_000
+// iPhone y iPad (iPadOS se presenta como Mac, pero con pantalla táctil).
+const IOS = typeof navigator !== 'undefined' &&
+  (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))
+// Tope de píxeles por lienzo. Safari en iPhone y iPad limita la memoria total de lienzos de la página: si se supera,
+// las páginas salen en blanco. Allí se usa el mismo tope que el visor de pdf.js (5 242 880 px); en el resto, el
+// límite de Safari de escritorio (unos 16,7 millones de píxeles por lienzo).
+export const MAX_PIXELES = IOS ? 5_242_880 : 16_000_000
 export { NOMBRES_MARCADOR }
 const porcentaje = v => v * 100 + '%'
 // Captura el puntero para seguir el gesto aunque salga del elemento (si el navegador no lo permite, se sigue sin captura).
-const capturar = e => { try { capturar(e) } catch { /* puntero ya liberado */ } }
+const capturar = e => { try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* puntero ya liberado */ } }
 
 // Una página del PDF: lienzo de pdf.js, capa de texto seleccionable, anotaciones, resultados de búsqueda,
 // marcador de página y marca de agua en mosaico. Las coordenadas de las anotaciones son relativas (0 a 1),
@@ -18,6 +23,9 @@ const capturar = e => { try { capturar(e) } catch { /* puntero ya liberado */ } 
 function Pagina({ pdf, numero, ancho, altoInicial, anotaciones, herramienta, color, grosor, editable, marca, entrada = 'mouse',
   consulta = '', activa = -1, salto = 0, marcador, onCrear, onBorrar, onTexto, onMedida, informar, irDestino, alArrastrar }) {
   const hoja = useRef(null), lienzo = useRef(null), capaTexto = useRef(null)
+  // Al salir de la página se suelta la memoria del lienzo de inmediato (Safari en iOS la cuenta hasta que el
+  // recolector de basura pasa; pdf.js hace lo mismo).
+  useEffect(() => { const cv = lienzo.current; return () => { if (cv) { cv.width = 0; cv.height = 0 } } }, [])
   const fragmentos = useRef({ items: [], divs: [] })
   const [alto, setAlto] = useState(altoInicial ?? ancho * 1.414)
   const [listo, setListo] = useState(0)            // aumenta cada vez que la capa de texto termina de dibujarse
@@ -27,7 +35,6 @@ function Pagina({ pdf, numero, ancho, altoInicial, anotaciones, herramienta, col
   const [enlaces, setEnlaces] = useState([])
   const [hallazgos, setHallazgos] = useState([])
   const gesto = useRef(null)
-  const patron = 'agua' + useId().replace(/:/g, '')
 
   useEffect(() => {
     let activo = true
@@ -208,10 +215,11 @@ function Pagina({ pdf, numero, ancho, altoInicial, anotaciones, herramienta, col
   const clase = 'nx-hoja' + (herramienta === 'borrador' && editable ? ' nx-hoja--borrador' : '')
     + (!['resaltado', 'subrayado', 'seleccion'].includes(herramienta) || modoBarrido ? ' nx-hoja--sin-texto' : '')
   const captura = modoBarrido ? 'barrido' : modoGoma ? 'goma' : herramienta === 'texto' ? 'texto' : 'dibujo'
-  // Mosaico de la marca de agua: el texto se repite en diagonal por toda la hoja, a cualquier zoom.
-  // Filas alternadas desplazadas media celda; la celda es más ancha que el texto para que nunca se corte.
-  const letra = Math.max(9, W * 0.017)
-  const celda = { w: Math.max(W * 0.3, (marca?.length || 20) * letra * 0.62 + letra * 4), h: W * 0.12 }
+  // Marca de agua: una sola por hoja, en diagonal por el centro (opción A). Ocupa a lo sumo el 70 % de la diagonal
+  // de la hoja, así nunca se corta con ningún zoom ni tamaño de página.
+  const diagonal = Math.hypot(W, H)
+  const letra = Math.max(9, Math.min(W * 0.042, (diagonal * 0.7) / ((marca?.length || 20) * 0.6)))
+  const angulo = -Math.atan2(H, W) * 180 / Math.PI * 0.75
   return <div ref={hoja} className={clase} style={{ width: W, height: H }} onPointerUp={seleccion} onKeyUp={seleccion}
     onPointerDownCapture={lapizBorrador} onPointerMove={e => gesto.current?.tipo === 'goma' && e.currentTarget === e.target && borrarEn(e)}
     onLostPointerCapture={() => { if (gesto.current?.tipo === 'goma') gesto.current = null }} onContextMenu={e => e.preventDefault()}>
@@ -244,12 +252,8 @@ function Pagina({ pdf, numero, ancho, altoInicial, anotaciones, herramienta, col
     {anotaciones.filter(a => a.tipo === 'texto').map(a => { const [x, y] = a.rectangulos[0]
       return <div key={a.id ?? a.temp} className="nx-nota" onClick={borrar(a)} style={{ left: x * W, top: y * H, color: a.color, fontSize: fuente, maxWidth: (1 - x) * W }}>{a.contenido}</div> })}
     <svg className="nx-agua" width={W} height={H} aria-hidden="true">
-      <defs><pattern id={patron} width={celda.w} height={celda.h * 1} patternUnits="userSpaceOnUse" patternTransform="rotate(-30)">
-        <text x={0} y={celda.h * 0.3} fontSize={letra}>{marca}</text>
-        <text x={celda.w / 2} y={celda.h * 0.8} fontSize={letra}>{marca}</text>
-        <text x={-celda.w / 2} y={celda.h * 0.8} fontSize={letra}>{marca}</text>
-      </pattern></defs>
-      <rect width={W} height={H} fill={`url(#${patron})`} />
+      <text x={W / 2} y={H / 2} fontSize={letra} textAnchor="middle" dominantBaseline="central"
+        transform={`rotate(${angulo} ${W / 2} ${H / 2})`}>{marca}</text>
     </svg>
     {marcador && <span className={'nx-cinta nx-cinta--' + marcador} role="img" aria-label={'Página marcada: ' + NOMBRES_MARCADOR[marcador]} title={NOMBRES_MARCADOR[marcador]} />}
     {conCaptura && <div className={'nx-captura nx-captura--' + captura}
