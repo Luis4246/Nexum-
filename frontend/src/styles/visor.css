@@ -1,5 +1,10 @@
 /* C-12 · Visor y editor PDF (página 03 · C07). */
-.nx-visor { min-height: 100vh; background: var(--nx-surface-sunken); }
+.nx-visor { min-height: 100vh; background: var(--nx-surface-sunken); touch-action: pan-x pan-y; }
+/* Dentro del visor el pellizco amplía el documento (Visor.jsx), no la página del navegador. Mientras dura el gesto
+   solo se estiran las imágenes de las hojas; el texto seleccionable, los enlaces y las coincidencias vuelven al soltar. */
+/* Durante el gesto lo estirado no se sale de su columna (no tapa el panel lateral). */
+.nx-pellizcando .nx-visor__stage { overflow: clip; }
+.nx-pellizcando .nx-hoja .textLayer, .nx-pellizcando .nx-enlace-pdf, .nx-pellizcando .nx-hallazgos, .nx-pellizcando .nx-hoja canvas.nx-detalle { visibility: hidden; }
 .nx-visor__head {
   position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px;
   height: 56px; padding: 0 16px; background: var(--nx-surface-raised); box-shadow: inset 0 -1px 0 var(--nx-border-subtle);
@@ -39,16 +44,15 @@
 .nx-ranura { flex: none; scroll-margin-top: 136px; }
 .nx-ranura:empty { background: var(--nx-surface-raised); box-shadow: var(--nx-elevation-overlay); }
 .nx-hoja { position: relative; background: var(--nx-papel-pdf); box-shadow: var(--nx-elevation-overlay); overflow: hidden; --scale-round-x: 1px; --scale-round-y: 1px; }
+.nx-lienzos { position: absolute; inset: 0; pointer-events: none; }
 .nx-hoja canvas { display: block; width: 100%; height: 100%; }
+/* Lienzo de detalle (zoom alto): cubre solo la parte visible de la hoja, encima del lienzo completo. */
+.nx-hoja canvas.nx-detalle { position: absolute; width: auto; height: auto; }
 .nx-hoja .textLayer { z-index: 2; }
 .nx-hoja--sin-texto .textLayer { pointer-events: none; }
 .nx-capa { position: absolute; inset: 0; z-index: 3; pointer-events: none; mix-blend-mode: multiply; }
 .nx-capa [data-borrable] { pointer-events: none; }
-.nx-hoja--borrador .nx-capa [data-borrable] { pointer-events: visiblePainted; cursor: pointer; }
-.nx-hoja--borrador .nx-capa [data-borrable]:hover { opacity: .5; }
 .nx-nota { position: absolute; z-index: 4; font-family: var(--nx-font-text); font-weight: 500; white-space: pre-wrap; line-height: 1.35; pointer-events: none; }
-.nx-hoja--borrador .nx-nota { pointer-events: auto; cursor: pointer; }
-.nx-hoja--borrador .nx-nota:hover { opacity: .5; }
 .nx-captura { position: absolute; inset: 0; z-index: 5; touch-action: none; }
 .nx-captura--dibujo { cursor: crosshair; }
 .nx-captura--texto { cursor: text; }
@@ -72,6 +76,8 @@
   .nx-toolbar > :first-child { margin-left: auto; }  /* centra sin cortar el inicio cuando no cabe */
   .nx-toolbar > :last-child { margin-right: auto; }
   .nx-page-controls { bottom: 80px; }
+  /* Con las opciones de la herramienta abiertas (color, grosor, goma), la barra de páginas sube para no taparlas. */
+  .nx-visor:has(.nx-tool-options) .nx-page-controls { bottom: 132px; }
   .nx-visor__stage { padding: 12px 12px 160px; }
   .nx-ranura { scroll-margin-top: 68px; }
 }
@@ -112,7 +118,18 @@
 
 /* Herramientas en modo táctil y lápiz */
 .nx-captura--barrido { cursor: text; }
-.nx-captura--goma { cursor: cell; }
+.nx-trazo-vivo { position: absolute; inset: 0; z-index: 3; pointer-events: none; will-change: transform; }
+.nx-captura--goma { cursor: none; }
+/* Círculo de la goma: muestra lo que se va a borrar (sigue al mouse, al lápiz o al dedo). */
+.nx-goma-cursor { position: absolute; left: 0; top: 0; z-index: 6; display: none; box-sizing: border-box; border-radius: 50%; pointer-events: none;
+  border: 1.5px solid var(--nx-text-primary); background: color-mix(in srgb, var(--nx-surface-raised) 35%, transparent);
+  box-shadow: 0 0 0 1px var(--nx-surface-raised); }
+/* Opciones del borrador en la barra: modo (segmento) y tamaño de la goma. */
+.nx-segmento--barra .nx-segmento__opciones { height: 32px; }
+.nx-segmento--barra .nx-segmento__opcion { padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.nx-solo-angosto { display: none; }
+@media (max-width: 480px) { .nx-solo-ancho { display: none; } .nx-solo-angosto { display: inline; } }
+.nx-thickness--goma i { box-sizing: border-box; border: 1.5px solid var(--nx-text-primary); background: none; }
 .nx-tool-options__ayuda { margin-left: 4px; }
 
 /* Marcadores de página: cinta en la esquina de la hoja y color del botón de la barra inferior. */
@@ -129,7 +146,7 @@
 .nx-page-controls--oculta { transform: translate(-50%, calc(100% + 32px)); opacity: 0; pointer-events: none; }
 
 /* Vista «Hojas»: una página a la vez */
-.nx-hojas { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin-top: 24px; touch-action: pan-y pinch-zoom; }
+.nx-hojas { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin-top: 24px; touch-action: pan-x pan-y; }
 .nx-hojas__hoja { animation: nx-hoja-entra .16s ease-out; max-width: 100%; overflow-x: auto; }
 .nx-hojas__borde { flex: none; }
 @keyframes nx-hoja-entra { from { opacity: .4; } to { opacity: 1; } }
@@ -234,5 +251,8 @@
 }
 /* Vista Hojas sin zoom: el deslizamiento horizontal pasa de página (no lo toma el navegador para desplazar
    ni para «volver atrás»). Con zoom la hoja vuelve a moverse hacia los lados. */
-.nx-hojas--ajustada .nx-hojas__hoja, .nx-hojas--ajustada .nx-hoja { touch-action: pan-y pinch-zoom; }
+.nx-hojas--ajustada .nx-hojas__hoja, .nx-hojas--ajustada .nx-hoja { touch-action: pan-y; }
 :root:has(.nx-visor) { overscroll-behavior-x: none; }
+
+/* Dirección de un enlace a una página web, en la ventana que pide confirmar antes de abrirlo. */
+.nx-enlace-web { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--nx-surface-sunken); overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 13px; }

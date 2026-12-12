@@ -12,7 +12,7 @@ from django.utils import timezone
 from pypdf import PdfWriter
 from rest_framework.test import APIClient, APITestCase
 
-from biblioteca.models import (AccesoDispositivo, Arrendatario, Cuenta, Destacado, DiaEstudio, Documento,
+from biblioteca.models import (Repaso, AccesoDispositivo, Arrendatario, Cuenta, Destacado, DiaEstudio, Documento,
                                DocumentoVersion, EventoAuditoria, Parametros, Renta, Usuario)
 
 
@@ -489,6 +489,40 @@ class FlujoLocal(APITestCase):
         self.pedir(self.lector, "patch", url, {"repaso_nuevas": 5})
         datos = self.pedir(self.lector, "get", "biblioteca/repaso/")
         self.assertEqual((len(datos["tarjetas"]), datos["pendientes"]), (5, 6))
+
+    def test_pedazos_de_un_resaltado_heredan_el_repaso(self):
+        """Borrador por partes: los pedazos de un resaltado cortado conservan su avance en el Repaso."""
+        self.habilitar()
+        doc = self.subir()
+        frase = self.marcar(doc, texto="Durante el tercer trimestre el proyecto avanzó")
+        otra = self.marcar(doc, texto="Otra frase de estudio bastante larga")
+        self.pedir(self.lector, "post", f"biblioteca/repaso/{frase['id']}/", {"calificacion": 3})
+        self.pedir(self.lector, "post", f"biblioteca/repaso/{otra['id']}/", {"calificacion": 2})
+        antes = Repaso.objects.get(destacado_id=frase["id"])
+        lote = self.url + "lote/"
+        pedazo = lambda texto, **extra: {"pagina":1, "tipo":"resaltado", "color":"#ffd666", "texto":texto,
+                                         "rectangulos":[[0.1,0.1,0.2,0.1]], **extra}
+        # Dos pedazos de «frase» heredan; uno que apunta a «otra», que no se elimina en este lote, no hereda.
+        res = self.post(self.lector, lote, {"version_documento":1, "eliminar":[frase["id"]], "crear":[
+            pedazo("Durante el tercer trimestre el", hereda=frase["id"]),
+            pedazo("avanzó según lo planificado", hereda=frase["id"]),
+            pedazo("pedazo que no corresponde", hereda=otra["id"]),
+            pedazo("sin origen indicado"), pedazo("origen inválido", hereda="x")]}, 200)
+        a, b, c, d, e = res["creadas"]
+        for pk in (a, b):
+            r = Repaso.objects.get(destacado_id=pk)
+            self.assertEqual((r.intervalo, r.facilidad, r.repeticiones, r.vence),
+                             (antes.intervalo, antes.facilidad, antes.repeticiones, antes.vence))
+        self.assertFalse(Repaso.objects.filter(destacado_id__in=[c, d, e]).exists())
+        self.assertFalse(Repaso.objects.filter(destacado_id=frase["id"]).exists())
+        self.assertTrue(Repaso.objects.filter(destacado_id=otra["id"]).exists())
+        # Un dibujo no hereda aunque lo pida, y un estudiante no puede heredar de anotaciones ajenas.
+        trazo = {"puntos":[[0.1,0.1],[0.2,0.2]], "grosor":0.004}
+        res = self.post(self.lector, lote, {"version_documento":1, "eliminar":[a], "crear":[
+            {"pagina":1, "tipo":"dibujo", "color":"#4d8ff7", "trazos":[trazo], "hereda": a}]}, 200)
+        self.assertFalse(Repaso.objects.filter(destacado_id=res["creadas"][0]).exists())
+        tarjetas = {t["texto"]: t for t in self.pedir(self.lector, "get", "biblioteca/repaso/")["tarjetas"]}
+        self.assertNotIn("avanzó según lo planificado", {t for t, v in tarjetas.items() if v["nueva"]})
 
     def test_resaltados_avisos_y_filtros_del_registro(self):
         self.habilitar()

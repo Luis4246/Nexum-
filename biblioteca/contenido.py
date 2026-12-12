@@ -9,7 +9,7 @@ from pypdf import PdfReader
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
-from .models import AsignacionDocumento, Carpeta, Cuenta, Destacado, Documento, DocumentoVersion, Parametros
+from .models import AsignacionDocumento, Carpeta, Cuenta, Destacado, Documento, DocumentoVersion, Parametros, Repaso
 from .serializers import (Asignaciones, CarpetaSerializer, DocumentoEdicion, DocumentoSalida, Lectura, Lote, Marca,
                           VersionSalida, validar, validar_miniatura)
 from .services import cuenta_habilitada, registrar, registrar_dia, vigentes
@@ -308,8 +308,19 @@ def lote(request, pk):
         raise ValidationError("Una de las anotaciones a eliminar ya no existe.")
     if borrar.exclude(version_documento=doc.version).exists():
         raise ValidationError("Las anotaciones de versiones anteriores solo se pueden consultar.")
+    # Borrador por partes: cuando la goma corta un resaltado, sus pedazos llegan en este mismo lote con
+    # «hereda» = id del resaltado eliminado, y cada pedazo conserva el avance que la frase tenía en el Repaso.
+    marcables = [Destacado.RESALTADO, Destacado.SUBRAYADO]
+    avance = {r.destacado_id: r for r in Repaso.objects.filter(destacado__in=borrar, destacado__tipo__in=marcables)}
     borrar.delete()
-    creadas = [crear_marca(cuenta, doc, validar(Marca, item)) for item in datos["crear"]]
+    creadas = []
+    for item in datos["crear"]:
+        marca = crear_marca(cuenta, doc, validar(Marca, item))
+        origen = avance.get(item.get("hereda")) if type(item.get("hereda")) is int else None
+        if origen and marca.tipo in marcables:
+            Repaso.objects.create(destacado=marca, intervalo=origen.intervalo, facilidad=origen.facilidad,
+                                  repeticiones=origen.repeticiones, vence=origen.vence)
+        creadas.append(marca)
     registrar_dia(cuenta)
     registrar(request.user, "anotaciones.guardar", documento=pk, version=doc.version,
               creadas=len(creadas), eliminadas=len(datos["eliminar"]))

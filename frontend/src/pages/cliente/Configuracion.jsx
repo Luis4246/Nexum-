@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { mensaje } from '../../api'
 import Bienvenida from '../../components/Bienvenida'
+import ElegirEquipo from '../../components/ElegirEquipo'
 import { Button } from '../../components/Button'
 import Icon from '../../components/Icon'
 import { useToast } from '../../components/Toast'
@@ -9,7 +10,26 @@ import { avisosActivos } from '../../services/biblioteca'
 import { NUEVAS_POR_DIA, guardarPreferencias } from '../../services/preferencias'
 import { cerrarSesion } from '../../services/sesion'
 import { plural } from '../../utils/formato'
+import { PERFILES, equipoGuardado } from '../../utils/equipo'
 import { TEMAS, useTema } from '../../utils/tema'
+
+// Sección «Tu equipo»: con qué equipo estudia en este navegador. A diferencia del resto de la Configuración, se guarda
+// en el equipo y no en la cuenta (la misma persona puede usar la laptop en casa y la tablet en clase).
+function TuEquipo() {
+  const [clave, setClave] = useState(equipoGuardado)
+  const [abierto, setAbierto] = useState(false)
+  const perfil = PERFILES[clave]
+  return <section className="nx-card">
+    <div className="nx-section-title"><h2 className="nx-h3">Tu equipo</h2>
+      <p className="nx-body-sm nx-muted">Deja el visor listo para el equipo desde el que estudias ahora. Se guarda solo en este equipo.</p></div>
+    <div className="nx-tu-equipo">
+      <span className="nx-feature__icon"><Icon name={perfil?.icono || 'monitor'} size={24} /></span>
+      <span className="nx-body">{perfil ? perfil.nombre : 'Sin elegir en este equipo'}</span>
+      <Button variant="secondary" size="sm" onClick={() => setAbierto(true)}>{perfil ? 'Cambiar' : 'Elegir'}</Button>
+    </div>
+    {abierto && <ElegirEquipo onClose={nuevo => { setAbierto(false); if (nuevo) setClave(nuevo) }} />}
+  </section>
+}
 
 // Configuración del estudiante. Todo se guarda en su cuenta (PATCH /preferencias/), así que lo acompaña en
 // cualquier dispositivo; el servidor revisa cada valor.
@@ -41,6 +61,8 @@ export default function Configuracion({ usuario }) {
         </label>)}
       </fieldset>
     </section>
+
+    <TuEquipo />
 
     <section className="nx-card">
       <h2 className="nx-h3">Mascota</h2>

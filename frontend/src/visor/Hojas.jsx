@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconButton } from '../components/Button'
+import { dosDedosRecientes } from './gestos'
 
 // Alto que ocupan la cabecera, la barra de herramientas y los controles inferiores del visor.
 const ESPACIO_VERTICAL = 56 + 84 + 96
@@ -37,11 +38,12 @@ export default function Hojas({ total, pagina, ir, proporcion, base, zoom, desli
     }
   }
   // Deslizar con el dedo o el lápiz cuando la herramienta activa es «Seleccionar».
-  const bajar = e => { if (deslizable && e.pointerType !== 'mouse') toque.current = { x: e.clientX, y: e.clientY } }
+  const bajar = e => { if (deslizable && e.pointerType !== 'mouse' && !dosDedosRecientes()) toque.current = { x: e.clientX, y: e.clientY } }
   function soltar(e) {
     const t = toque.current
     toque.current = null
-    if (!t) return
+    // Con dos dedos (zoom o desplazamiento) no se pasa de hoja al levantar uno de ellos.
+    if (!t || dosDedosRecientes()) return
     const dx = e.clientX - t.x, dy = e.clientY - t.y
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) dx < 0 ? siguiente() : anterior()
   }

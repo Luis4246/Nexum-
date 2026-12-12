@@ -4,6 +4,8 @@ import { EmptyState, InlineAlert, Spinner } from '../../components/Feedback'
 import { SearchField } from '../../components/Field'
 import Icon from '../../components/Icon'
 import Bienvenida, { bienvenidaVista } from '../../components/Bienvenida'
+import ElegirEquipo from '../../components/ElegirEquipo'
+import { preguntarEquipo } from '../../utils/equipo'
 import Saludo from '../../components/Saludo'
 import { DocumentCard, FolderTabs } from '../../components/Library'
 import useDatos from '../../hooks/useDatos'
@@ -32,6 +34,7 @@ export default function Biblioteca({ usuario }) {
   const [busqueda, setBusqueda] = useState('')
   const [bienvenida, setBienvenida] = useState(() => !sessionStorage.getItem('nx-bienvenida'))
   const [pasos, setPasos] = useState(() => !bienvenidaVista())
+  const [equipo, setEquipo] = useState(preguntarEquipo)
   const docs = datos?.documentos
   const carpetas = useMemo(() => {
     const mapa = new Map()
@@ -94,5 +97,7 @@ export default function Biblioteca({ usuario }) {
         action={<Button variant="secondary" onClick={() => setBusqueda('')}>Limpiar búsqueda</Button>}>Revisa la ortografía o prueba con otra palabra del nombre del documento.</EmptyState>
         : <EmptyState title="Sin documentos asignados">Cuando tu administrador te asigne documentos, aparecerán aquí.</EmptyState>}</div>}
     {pasos && <Bienvenida onClose={() => setPasos(false)} />}
+    {/* Después de la bienvenida (la primera vez), nunca las dos ventanas a la vez. */}
+    {!pasos && equipo && <ElegirEquipo onClose={() => setEquipo(false)} />}
   </main>
 }

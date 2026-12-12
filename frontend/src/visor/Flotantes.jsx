@@ -5,7 +5,7 @@ import { Modal } from '../components/Overlay'
 export const MARCADORES = [['importante', 'Importante'], ['repasar', 'Para repasar'], ['pregunta', 'Pregunta de examen']]
 
 const ATAJOS = [
-  ['Herramientas', [['V', 'Seleccionar'], ['H', 'Resaltador'], ['U', 'Subrayado'], ['B', 'Dibujo libre'], ['P', 'Lápiz'], ['T', 'Nota de texto'], ['E', 'Borrador']]],
+  ['Herramientas', [['V', 'Seleccionar'], ['H', 'Resaltador'], ['U', 'Subrayado'], ['B', 'Dibujo libre'], ['P', 'Lápiz'], ['T', 'Nota de texto'], ['E', 'Borrador'], ['Botón del lápiz', 'Borrar mientras lo mantienes apretado']]],
   ['Edición', [['Ctrl + Z', 'Deshacer'], ['Ctrl + Mayús + Z', 'Rehacer'], ['Ctrl + S', 'Guardar ahora (se guarda solo)']]],
   ['Lectura', [['Ctrl + F', 'Buscar en el documento'], ['M', 'Marcar o desmarcar la página'], ['F', 'Pantalla completa'],
     ['← →', 'Página anterior o siguiente (vista Hojas)'], ['Re Pág / Av Pág', 'Página anterior o siguiente'], ['?', 'Ver estos atajos']]],
