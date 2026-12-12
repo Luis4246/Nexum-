@@ -9,33 +9,49 @@ import { Entradas, IrAPagina, useTemario } from './Temario'
 const FILTROS = [['todas', 'Todas'], ['resaltado', 'Resaltados'], ['subrayado', 'Subrayados'], ['texto', 'Notas'], ['trazo', 'Dibujos']]
 const ANCHO_MINIATURA = 104
 
-// Miniatura de una página: se dibuja solo cuando entra en el panel y se guarda para no repetir el trabajo.
+// Miniaturas guardadas (como imagen comprimida) por documento: las más recientes, hasta este número. En PDF de cientos
+// de hojas así la memoria no crece sin límite.
+const MAX_GUARDADAS = 80
+function guardar(cache, numero, url) {
+  cache.delete(numero); cache.set(numero, url)
+  while (cache.size > MAX_GUARDADAS) cache.delete(cache.keys().next().value)
+}
+
+// Miniatura de una página: se dibuja cuando se acerca a la vista del panel y se suelta (la imagen deja de estar en
+// pantalla) cuando se aleja; si vuelve, se usa la imagen guardada o se dibuja de nuevo.
 function Miniatura({ pdf, numero, cache, proporcion }) {
   const caja = useRef(null)
-  const [src, setSrc] = useState(() => cache.get(numero))
+  const [cerca, setCerca] = useState(false)
+  const [src, setSrc] = useState(null)
   useEffect(() => {
-    if (src) return
-    let activo = true, tarea
-    const observador = new IntersectionObserver(async ([e]) => {
-      if (!e.isIntersecting) return
-      observador.disconnect()
-      try {
-        const pagina = await pdf.getPage(numero)
-        const base = pagina.getViewport({ scale: 1 })
-        const vista = pagina.getViewport({ scale: ANCHO_MINIATURA * Math.min(window.devicePixelRatio || 1, 2) / base.width })
-        const cv = document.createElement('canvas')
-        cv.width = Math.floor(vista.width); cv.height = Math.floor(vista.height)
-        tarea = pagina.render({ canvas: cv, viewport: vista })
-        await tarea.promise
-        const url = cv.toDataURL('image/jpeg', 0.7)
-        cv.width = 0; cv.height = 0  // suelta la memoria del lienzo temporal (importante en iPhone y iPad)
-        cache.set(numero, url)
-        if (activo) setSrc(url)
-      } catch { /* la miniatura es opcional: queda el número de página */ }
-    }, { root: caja.current.closest('.nx-lateral__cuerpo'), rootMargin: '200px' })
+    const observador = new IntersectionObserver(([e]) => setCerca(e.isIntersecting),
+      { root: caja.current.closest('.nx-lateral__cuerpo'), rootMargin: '300px' })
     observador.observe(caja.current)
-    return () => { activo = false; observador.disconnect(); tarea?.cancel() }
-  }, [pdf, numero, src, cache])
+    return () => observador.disconnect()
+  }, [])
+  useEffect(() => {
+    if (!cerca) { setSrc(null); return }
+    const guardada = cache.get(numero)
+    if (guardada) { setSrc(guardada); return }
+    let activo = true, tarea
+    async function dibujar() {
+      const pagina = await pdf.getPage(numero)
+      if (!activo) return
+      const base = pagina.getViewport({ scale: 1 })
+      const vista = pagina.getViewport({ scale: ANCHO_MINIATURA * Math.min(window.devicePixelRatio || 1, 2) / base.width })
+      const cv = document.createElement('canvas')
+      cv.width = Math.floor(vista.width); cv.height = Math.floor(vista.height)
+      tarea = pagina.render({ canvas: cv, viewport: vista })
+      try { await tarea.promise } finally { if (!activo) { cv.width = 0; cv.height = 0 } }
+      if (!activo) return
+      const url = cv.toDataURL('image/jpeg', 0.7)
+      cv.width = 0; cv.height = 0  // suelta la memoria del lienzo temporal (importante en iPhone y iPad)
+      guardar(cache, numero, url)
+      setSrc(url)
+    }
+    dibujar().catch(() => { /* la miniatura es opcional: queda el número de página */ })
+    return () => { activo = false; tarea?.cancel() }
+  }, [pdf, numero, cerca, cache])
   return <span ref={caja} className="nx-miniatura" style={{ aspectRatio: `1 / ${proporcion || 1.414}` }}>{src && <img src={src} alt="" draggable="false" />}</span>
 }
 

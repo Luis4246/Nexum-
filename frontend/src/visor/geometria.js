@@ -67,6 +67,22 @@ function fragmentoEn(fragmentos, x, y) {
 }
 
 // Rango de palabras completas entre dos puntos de la pantalla (resaltado por barrido con dedo o lápiz).
+// Texto de un rango de la capa de texto, con un espacio donde termina cada renglón del PDF (la capa de texto no
+// tiene separadores entre renglones y el texto quedaría pegado: «frentesprincipales»).
+export function textoDeRango(rango, divs, items) {
+  let texto = ''
+  divs.forEach((div, k) => {
+    const nodo = div.firstChild
+    if (!nodo || !rango.intersectsNode(nodo)) return
+    const inicio = nodo === rango.startContainer ? rango.startOffset : 0
+    const fin = nodo === rango.endContainer ? rango.endOffset : nodo.length
+    if (fin <= inicio) return
+    texto += nodo.data.slice(inicio, fin)
+    if (items[k]?.hasEOL && !/\s$/.test(texto)) texto += ' '
+  })
+  return texto.replace(/\s+/g, ' ').trim()
+}
+
 export function rangoDePalabras(fragmentos, desde, hasta) {
   let a = fragmentoEn(fragmentos, desde[0], desde[1]), b = fragmentoEn(fragmentos, hasta[0], hasta[1])
   if (!a || !b) return null
@@ -93,7 +109,8 @@ function distanciaSegmento(px, py, ax, ay, bx, by) {
 export function anotacionesEn(anotaciones, x, y, W, H, tolerancia = 8) {
   const px = x * W, py = y * H
   return anotaciones.filter(a => {
-    if (a.trazos) return a.trazos.some(t => t.puntos.some((p, i) => i > 0 &&
+    // Las marcas de texto llegan del servidor con «trazos: []»: solo los dibujos y el lápiz se miden por sus trazos.
+    if (a.trazos?.length) return a.trazos.some(t => t.puntos.some((p, i) => i > 0 &&
       distanciaSegmento(px, py, t.puntos[i - 1][0] * W, t.puntos[i - 1][1] * H, p[0] * W, p[1] * H) <= Math.max(tolerancia, t.grosor * W / 2)))
     return (a.rectangulos || []).some(([rx, ry, rw, rh]) =>
       px >= rx * W - tolerancia && px <= (rx + rw) * W + tolerancia && py >= ry * H - tolerancia && py <= (ry + rh) * H + tolerancia)

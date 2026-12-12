@@ -95,6 +95,30 @@ export default function useAnotaciones() {
       }
     }
 
+    // Aplica una acción del historial hacia atrás (deshacer) o hacia adelante (rehacer). Devuelve la acción con las
+    // anotaciones que quedaron en uso (si una ya se había eliminado en el servidor, se vuelve a crear como copia).
+    function aplicar(accion, atras) {
+      // «origen(k)»: id guardado de la anotación que sale en este mismo paso y cuyo Repaso hereda la k-ésima.
+      const reponer = (lista, origen = () => undefined) => {
+        const usadas = []
+        cambiar(s => { let n = s; lista.forEach((a, k) => { const h = origen(k); const [m, u] = poner(n, h == null ? a : { ...a, hereda: h }); n = m; usadas.push(u) }); return n })
+        return usadas
+      }
+      const sacar = lista => cambiar(s => lista.reduce(quitar, s))
+      if (accion.tipo === 'cambiar') {
+        const pares = accion.pares || []
+        if (atras) {
+          sacar(accion.nuevas)
+          return { ...accion, quitadas: reponer(accion.quitadas, i => { const p = pares.find(([a]) => a === i); return p && idDe(accion.nuevas[p[1]]) }) }
+        }
+        sacar(accion.quitadas)
+        return { ...accion, nuevas: reponer(accion.nuevas, j => { const p = pares.find(([, b]) => b === j); return p && idDe(accion.quitadas[p[0]]) }) }
+      }
+      const crea = (accion.tipo === 'crear') !== atras
+      if (crea) return { ...accion, a: reponer([accion.a])[0] }
+      sacar([accion.a]); return accion
+    }
+
     return {
       guardar, sucio,
       reiniciar(doc, lista) {
@@ -117,22 +141,28 @@ export default function useAnotaciones() {
         historia(h => ({ atras: [...h.atras, { tipo: 'borrar', a }], adelante: [] }))
         programar()
       },
+      // Varias anotaciones quitadas y otras creadas en un solo paso (borrador por partes): se deshace de una vez.
+      reemplazar(quitadas, datosNuevas) {
+        if (!quitadas.length && !datosNuevas.length) return
+        const nuevas = datosNuevas.map(d => ({ ...d, temp: 't' + (++ref.temporal) }))
+        // Qué pedazo salió de qué original, para que al deshacer o rehacer el Repaso pase de uno a otro.
+        const pares = nuevas.flatMap((n, j) => { const i = quitadas.findIndex(q => q.id != null && q.id === n.hereda); return i < 0 ? [] : [[i, j]] })
+        cambiar(s => { let n = s; for (const a of quitadas) n = quitar(n, a); return { ...n, nuevas: [...n.nuevas, ...nuevas] } })
+        historia(h => ({ atras: [...h.atras, { tipo: 'cambiar', quitadas, nuevas, pares }], adelante: [] }))
+        programar()
+      },
       deshacer() {
         const accion = ref.hist.atras.at(-1)
         if (!accion) return
-        let usada = accion.a
-        if (accion.tipo === 'crear') cambiar(s => quitar(s, accion.a))
-        else cambiar(s => { const [n, a] = poner(s, accion.a); usada = a; return n })
-        historia(h => ({ atras: h.atras.slice(0, -1), adelante: [...h.adelante, { ...accion, a: usada }] }))
+        const usada = aplicar(accion, true)
+        historia(h => ({ atras: h.atras.slice(0, -1), adelante: [...h.adelante, usada] }))
         programar()
       },
       rehacer() {
         const accion = ref.hist.adelante.at(-1)
         if (!accion) return
-        let usada = accion.a
-        if (accion.tipo === 'crear') cambiar(s => { const [n, a] = poner(s, accion.a); usada = a; return n })
-        else cambiar(s => quitar(s, accion.a))
-        historia(h => ({ atras: [...h.atras, { ...accion, a: usada }], adelante: h.adelante.slice(0, -1) }))
+        const usada = aplicar(accion, false)
+        historia(h => ({ atras: [...h.atras, usada], adelante: h.adelante.slice(0, -1) }))
         programar()
       },
       reintentar: () => { r.current.intento = 0; return guardar() },

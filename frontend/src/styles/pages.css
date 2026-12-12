@@ -361,3 +361,16 @@
 .nx-temas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .nx-temas .nx-icon { flex: none; }
 @media (max-width: 440px) { .nx-temas { grid-template-columns: minmax(0, 1fr); } }
+
+/* «¿Desde dónde estudias?» (ElegirEquipo) y la sección «Tu equipo» de Configuración */
+.nx-equipos { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.nx-equipos .nx-option-card { align-items: center; }
+.nx-equipos .nx-option-card__text { flex: 1; }
+.nx-equipos__detectado { margin-left: auto; }
+.nx-equipos__intro { margin: 0 0 16px; }
+.nx-equipos__elegido { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.nx-consejos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.nx-consejos li { display: flex; gap: 10px; align-items: flex-start; }
+.nx-consejos .nx-icon { flex: none; margin-top: 2px; color: var(--nx-brand-violet); }
+.nx-tu-equipo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.nx-tu-equipo .nx-body { flex: 1; min-width: 140px; }

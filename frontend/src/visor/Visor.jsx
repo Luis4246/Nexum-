@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import worker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import 'pdfjs-dist/web/pdf_viewer.css'
@@ -10,6 +11,8 @@ import { EmptyState, InlineAlert, Spinner } from '../components/Feedback'
 import { SearchField } from '../components/Field'
 import { Menu } from '../components/Menu'
 import { Modal } from '../components/Overlay'
+import ElegirEquipo from '../components/ElegirEquipo'
+import { EVENTO_EQUIPO } from '../utils/equipo'
 import { navigate } from '../router'
 import { anotaciones as leerAnotaciones, contenido, leerMarcadores, marcarPagina, miBiblioteca, quitarMarcador, registrarLectura } from '../services/biblioteca'
 import { listarDocumentos, vistaPrevia } from '../services/documentos'
@@ -22,6 +25,7 @@ import Pagina from './Pagina'
 import useAnotaciones from './useAnotaciones'
 import useBusqueda from './useBusqueda'
 import useEntrada, { ENTRADAS, guardarPreferencia, preferencia } from './useEntrada'
+import { empiezanDosDedos, lapizApoyado, terminanDosDedos } from './gestos'
 
 GlobalWorkerOptions.workerSrc = worker
 
@@ -30,13 +34,20 @@ const HERRAMIENTAS = [['seleccion', 'mouse-pointer-2', 'Seleccionar (V)'], ['dib
   ['resaltado', 'highlighter', 'Resaltador (H)'], ['subrayado', 'underline', 'Subrayado (U)'], ['texto', 'type', 'Texto (T)'], ['borrador', 'eraser', 'Borrador (E)']]
 const ATAJOS = { v: 'seleccion', b: 'dibujo', p: 'lapiz', h: 'resaltado', u: 'subrayado', t: 'texto', e: 'borrador' }
 const COLOR_INICIAL = { resaltado: '#F7D046', subrayado: '#4D8FF7', dibujo: '#EC6FA6', lapiz: '#111C30', texto: '#EC6FA6' }
-const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3]
+// Pasos de los botones de zoom. Con pellizco, Ctrl + rueda o el touchpad el zoom es continuo entre 50 % y 600 %.
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6]
+const ZOOM_MIN = ZOOMS[0], ZOOM_MAX = ZOOMS.at(-1)
+const acotarZoom = z => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100))
+function zoomGuardado() {
+  try { const v = Number(localStorage.getItem('nx-zoom')); return v >= ZOOM_MIN && v <= ZOOM_MAX ? v : 1 } catch { return 1 }
+}
 const ESTADO_GUARDADO = { guardado: ['Guardado', 'circle-check'], pendiente: ['Sin guardar'], guardando: ['Guardando…'], error: ['No se pudo guardar', 'circle-alert'] }
 const VISTAS = [['continua', 'Vista continua', 'gallery-vertical'], ['hojas', 'Vista Hojas', 'rectangle-vertical']]
+// Modos de la goma: [valor, texto, texto corto para celulares]
+const GOMAS = [['parte', 'Borrar una parte', 'Una parte'], ['entera', 'Marca entera', 'Entera']]
 const PAPELES = [['blanco', 'Papel blanco'], ['sepia', 'Papel sepia'], ['noche', 'Papel noche']]
 const ANCHO_PANEL = 1100   // bajo este ancho el panel lateral se abre sobre el documento
 const VACIO = []
-const tactil = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 const pantallaCompletaDisponible = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled)
 const enPantallaCompleta = () => !!(document.fullscreenElement || document.webkitFullscreenElement)
 
@@ -53,8 +64,13 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
   const [color, setColor] = useState(COLOR_INICIAL.resaltado)
   const [grosor, setGrosor] = useState(1)
   const [pagina, setPagina] = useState(1)
-  const [zoom, setZoom] = useState(() => Number(preferencia('nx-zoom', ZOOMS.map(String), '1')))
-  const [vista, setVista] = useState(() => preferencia('nx-vista', VISTAS.map(v => v[0]), tactil() ? 'hojas' : 'continua'))
+  const [zoom, setZoom] = useState(zoomGuardado)
+  // El visor abre en vista continua en todos los equipos (la clave nueva deja atrás la preferencia anterior).
+  const [vista, setVista] = useState(() => preferencia('nx-vista2', VISTAS.map(v => v[0]), 'continua'))
+  const [goma, setGoma] = useState(() => preferencia('nx-goma', GOMAS.map(g => g[0]), 'parte'))
+  const [tamanoGoma, setTamanoGoma] = useState(() => Number(preferencia('nx-goma-tam', ['0', '1', '2'], '1')))
+  const [equipo, setEquipo] = useState(false)
+  const [enlaceWeb, setEnlaceWeb] = useState(null)   // dirección de un enlace del PDF a una página web, por confirmar
   const [papel, setPapel] = useState(() => preferencia('nx-papel', PAPELES.map(p => p[0]), 'blanco'))
   const [entrada, setEntrada, lapizVisto] = useEntrada()
   const [rango, setRango] = useState([1, 1])               // primera y última página visibles en pantalla
@@ -113,6 +129,7 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
     if (window.innerWidth < ANCHO_PANEL) setPanelAbierto(false)
   }
 
+  // Enlaces internos del PDF (y entradas del índice): llevan a la hoja y, si el destino la indica, a la altura exacta.
   async function irDestino(destino) {
     const solicitud = ++navegacion.current
     try {
@@ -120,7 +137,23 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
       if (!Array.isArray(datos)) throw new Error()
       const indice = Number.isInteger(datos[0]) ? datos[0] : await pdf.getPageIndex(datos[0])
       if (!Number.isInteger(indice) || indice < 0 || indice >= pdf.numPages) throw new Error()
-      if (solicitud === navegacion.current) irPagina(indice + 1)
+      // Altura del destino: XYZ [ref, XYZ, izquierda, arriba, zoom] y FitH/FitBH [ref, FitH, arriba].
+      const tipo = datos[1]?.name, arriba = tipo === 'XYZ' ? datos[3] : ['FitH', 'FitBH'].includes(tipo) ? datos[2] : null
+      let fy = 0
+      if (typeof arriba === 'number') {
+        const vp = (await pdf.getPage(indice + 1)).getViewport({ scale: 1 })
+        fy = Math.min(1, Math.max(0, vp.convertToViewportPoint(0, arriba)[1] / vp.height))
+      }
+      if (solicitud !== navegacion.current) return
+      irPagina(indice + 1)
+      if (fy > 0) setTimeout(() => {
+        const el = vista === 'hojas' ? document.querySelector('.nx-hojas__hoja .nx-hoja') : ranuras.current.get(indice + 1)
+        if (!el) return
+        // El destino queda justo sobre la altura de lectura (así el contador muestra esa misma hoja).
+        const r = el.getBoundingClientRect()
+        const linea = vista === 'hojas' ? (parseFloat(getComputedStyle(el).scrollMarginTop) || 140) : lineaLectura() - 12
+        window.scrollBy(0, r.top + fy * r.height - linea)
+      }, vista === 'hojas' ? 80 : 0)
     } catch {
       if (solicitud === navegacion.current) setError('No se pudo localizar el destino de este enlace en el PDF.')
     }
@@ -249,16 +282,42 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
     return () => { cancelAnimationFrame(cuadro); window.removeEventListener('scroll', programar); window.removeEventListener('resize', programar) }
   }, [pdf, ancho, vista])
 
-  // Al cambiar el zoom (o el ancho de la pantalla) se mantiene a la vista el mismo punto de la página actual.
+  // Zoom con ancla: el punto de la hoja que estaba bajo los dedos, el puntero o el centro de lectura queda en el
+  // mismo lugar de la pantalla después de ampliar o reducir (vertical y horizontal).
+  const ancla = useRef(null)
+  const contenedorHorizontal = () => document.querySelector(vista === 'hojas' ? '.nx-hojas__hoja' : '.nx-page-wrap')
+  // Hoja bajo un punto de la pantalla, con la posición relativa (0 a 1) del punto dentro de ella.
+  function anclaEn(cx, cy) {
+    const cajas = vista === 'hojas' ? [[pagina, document.querySelector('.nx-hojas__hoja .nx-hoja')]]
+      : Array.from({ length: rango[1] - rango[0] + 3 }, (_, i) => rango[0] - 1 + i).map(n => [n, ranuras.current.get(n)])
+    let mejor = null
+    for (const [n, el] of cajas) {
+      const r = el?.getBoundingClientRect()
+      if (!r) continue
+      const d = cy < r.top ? r.top - cy : cy > r.bottom ? cy - r.bottom : 0
+      if (!mejor || d < mejor.d) mejor = { d, n, fx: (cx - r.left) / r.width, fy: (cy - r.top) / r.height }
+    }
+    return mejor && { n: mejor.n, fx: mejor.fx, fy: Math.min(1, Math.max(0, mejor.fy)), cx, cy }
+  }
   const anchoPrevio = useRef(ancho)
   useLayoutEffect(() => {
     if (anchoPrevio.current === ancho) return
     anchoPrevio.current = ancho
-    if (vista !== 'continua') return
-    const ranura = ranuras.current.get(pagina)
-    if (!ranura) return
-    const r = ranura.getBoundingClientRect()
-    window.scrollBy(0, r.top + Math.min(1, Math.max(0, fraccion.current)) * r.height - lineaLectura())
+    const a = ancla.current
+    ancla.current = null
+    if (!a) {
+      // Cambio de tamaño de la ventana: se mantiene la altura de lectura de la página actual.
+      const ranura = vista === 'continua' && ranuras.current.get(pagina)
+      if (ranura) { const r = ranura.getBoundingClientRect(); window.scrollBy(0, r.top + Math.min(1, Math.max(0, fraccion.current)) * r.height - lineaLectura()) }
+      return
+    }
+    const el = vista === 'hojas' ? document.querySelector('.nx-hojas__hoja .nx-hoja') : ranuras.current.get(a.n)
+    if (!el) return
+    const r = el.getBoundingClientRect(), alto = ancho * (proporciones[a.n] ?? proporciones[1] ?? 1.414)
+    window.scrollBy(0, r.top + a.fy * alto - a.cy)
+    const c = contenedorHorizontal()
+    if (c) c.scrollLeft += r.left + a.fx * ancho - a.cx
+    window.dispatchEvent(new Event('nx-zoom-fin'))
   }, [ancho])
 
   // Al volver a la vista continua se muestra la página en la que se estaba en «Hojas».
@@ -350,9 +409,21 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
     Promise.resolve(accion).catch(() => setError('Tu navegador no permitió la pantalla completa.'))
   }
 
-  const elegirVista = v => { setVista(v); guardarPreferencia('nx-vista', v) }
+  const elegirVista = v => { setVista(v); guardarPreferencia('nx-vista2', v) }
+  const elegirGoma = g => { setGoma(g); guardarPreferencia('nx-goma', g) }
+  const elegirTamanoGoma = t => { setTamanoGoma(t); guardarPreferencia('nx-goma-tam', t) }
   const elegirPapel = p => { setPapel(p); guardarPreferencia('nx-papel', p) }
-  const cambiarZoom = z => { setZoom(z); guardarPreferencia('nx-zoom', z) }
+  // Cambia el zoom manteniendo fijo un punto de la pantalla (por omisión, el centro de la altura de lectura).
+  function cambiarZoom(z, punto) {
+    const nuevo = acotarZoom(z)
+    if (nuevo === zoom) return
+    const etapa = document.querySelector('.nx-visor__stage')?.getBoundingClientRect()
+    const [cx, cy] = punto || [etapa ? (etapa.left + etapa.right) / 2 : window.innerWidth / 2, pdf && vista === 'continua' ? lineaLectura() : window.innerHeight / 2]
+    ancla.current = pdf ? anclaEn(cx, cy) : null
+    setZoom(nuevo); guardarPreferencia('nx-zoom', nuevo)
+  }
+  const acercar = () => cambiarZoom(ZOOMS.find(z => z > zoom + 0.001) ?? ZOOM_MAX)
+  const alejar = () => cambiarZoom([...ZOOMS].reverse().find(z => z < zoom - 0.001) ?? ZOOM_MIN)
   const alternarPanel = () => setPanelAbierto(a => {
     if (window.innerWidth >= ANCHO_PANEL) guardarPreferencia('nx-lateral', a ? 0 : 1)
     return !a
@@ -362,6 +433,192 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
     setHerramienta(h)
     if (COLOR_INICIAL[h]) setColor(COLOR_INICIAL[h])
   }
+
+  // Zoom del documento con pellizco (dos dedos), Ctrl + rueda, el pellizco del touchpad y Ctrl + / Ctrl −.
+  // Dentro del visor se amplía el documento, nunca la ventana del navegador. Mientras dura el gesto las hojas solo
+  // se estiran (transform) y se ven exactamente donde quedarán: el punto bajo los dedos o el puntero se queda quieto
+  // y, si la hoja queda más angosta que la pantalla, se centra como quedará al soltar. Al soltar se aplica el zoom en
+  // el mismo cuadro (sin mostrar el tamaño anterior) y la hoja se vuelve a dibujar nítida. Dos dedos que se mueven
+  // juntos desplazan la hoja, con cualquier herramienta elegida.
+  const zoomGesto = useRef({})
+  zoomGesto.current = { zoom, cambiarZoom, anclaEn, vista, contenedorHorizontal, hojaDe: n => vista === 'hojas' ? document.querySelector('.nx-hojas__hoja .nx-hoja') : ranuras.current.get(n) }
+  useEffect(() => {
+    if (!pdf) return
+    const raiz = document.documentElement
+    let g = null
+    // Lo que se estira es el contenedor de las hojas completo (no su contenido), así su tamaño en la página no
+    // cambia durante el gesto y nada se recentra ni se corre.
+    const objetivo = () => zoomGesto.current.contenedorHorizontal()
+    const acotar = s => { const z = zoomGesto.current.zoom; return Math.min(ZOOM_MAX / z, Math.max(ZOOM_MIN / z, s)) }
+    // Franja horizontal donde se acomodan las hojas: el escenario sin sus márgenes (vista continua) o el espacio
+    // entre las flechas laterales (vista Hojas).
+    function franja(el) {
+      const padre = zoomGesto.current.vista === 'hojas' ? el.parentElement : document.querySelector('.nx-visor__stage')
+      const r = padre.getBoundingClientRect(), cs = getComputedStyle(padre)
+      let izq = r.left + parseFloat(cs.paddingLeft), der = r.right - parseFloat(cs.paddingRight)
+      if (zoomGesto.current.vista === 'hojas') {
+        const ocupado = [...padre.children].filter(h => h !== el && getComputedStyle(h).position !== 'absolute')
+          .reduce((t, h) => t + h.getBoundingClientRect().width, 0) + (parseFloat(cs.columnGap) || 0) * (padre.children.length - 1)
+        const libre = der - izq - ocupado
+        izq = r.left + (r.width - libre) / 2; der = izq + libre
+      }
+      return [izq, der]
+    }
+    // Medidas al empezar (o al pasar de desplazar a ampliar con dos dedos).
+    function medir(tipo, cx, cy) {
+      const el = objetivo()
+      const ancla = zoomGesto.current.anclaEn(cx, cy)
+      const hoja = ancla && zoomGesto.current.hojaDe(ancla.n)
+      if (!el || !hoja) return null
+      // El contenedor se desplaza de lado (zoom alto) y recorta lo que queda fuera. Durante el gesto deja ver todo
+      // su contenido: así, al alejar, aparecen los bordes de la hoja que estaban fuera de la pantalla, en vez de
+      // franjas vacías. Se fija su ancho y se compensa el desplazamiento para que nada se mueva al empezar; el
+      // escenario recorta lo que pase del panel lateral.
+      const dx = el.scrollLeft, dy = el.scrollTop
+      el.style.width = el.getBoundingClientRect().width + 'px'
+      el.style.overflow = 'visible'
+      for (const h of el.children) h.style.translate = `${-dx}px ${-dy}px`
+      const re = el.getBoundingClientRect(), rh = hoja.getBoundingClientRect()
+      el.style.transformOrigin = '0 0'
+      raiz.classList.add('nx-pellizcando')
+      return { tipo, el, ancla, franja: franja(el), base: [re.left, re.top], x0: rh.left, w: rh.width, c0: [cx, cy], c: [cx, cy], s: 1, desp: [dx, dy] }
+    }
+    // Dónde quedará la hoja con el zoom actual del gesto, y la transformación que la muestra ahí desde ya.
+    function pintar() {
+      const { s, c, c0, base, x0, w, franja: [izq, der], ancla } = g
+      const w1 = w * s
+      const x1 = w1 <= der - izq ? izq + (der - izq - w1) / 2 : Math.min(izq, Math.max(der - w1, c[0] - ancla.fx * w1))
+      const tx = x1 - base[0] - (x0 - base[0]) * s
+      const ty = c[1] - base[1] - (c0[1] - base[1]) * s
+      g.x1 = x1
+      g.el.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`
+    }
+    // Deja el contenedor como estaba: con su desplazamiento lateral si no hubo zoom (con zoom, la hoja se acomoda sola).
+    function limpiar(fin, conservar = false) {
+      const el = fin.el, dx = conservar ? fin.desp[0] : 0, dy = conservar ? fin.desp[1] : 0
+      el.style.transform = ''; el.style.transformOrigin = ''; el.style.width = ''; el.style.overflow = ''
+      for (const h of el.children) h.style.translate = ''
+      el.scrollLeft = dx; el.scrollTop = dy
+      raiz.classList.remove('nx-pellizcando')
+    }
+    function terminar() {
+      const fin = g
+      g = null
+      if (!fin) return
+      clearTimeout(fin.espera)
+      const z = zoomGesto.current.zoom
+      if (fin.ancla && Math.abs(fin.s - 1) > 0.01) {
+        // El zoom nuevo se aplica de inmediato (flushSync) y recién entonces se quita el estiramiento: en pantalla
+        // se pasa de la vista previa a la hoja con su tamaño nuevo en el mismo cuadro.
+        // El ancla se toma con la vista previa todavía puesta (lo que el usuario ve bajo el puntero); el estiramiento
+        // se quita antes de que React mida la hoja nueva.
+        flushSync(() => { zoomGesto.current.cambiarZoom(z * fin.s, fin.c); limpiar(fin) })
+      } else {
+        // Solo desplazamiento (dos dedos juntos): se desplaza lo que se movieron los dedos.
+        limpiar(fin, true)
+        const c = zoomGesto.current.contenedorHorizontal()
+        if (c && fin.x1 != null) c.scrollLeft += fin.x0 - fin.x1
+        window.scrollBy(0, fin.c0[1] - fin.c[1])
+        window.dispatchEvent(new Event('nx-zoom-fin'))
+      }
+    }
+    // Desplazamiento en vivo con dos dedos mientras todavía no hay zoom: vertical en la página, horizontal en el
+    // contenedor de las hojas.
+    function desplazar(dx, dy) {
+      const c = zoomGesto.current.contenedorHorizontal()
+      window.scrollBy(0, dy); if (c) c.scrollLeft += dx
+    }
+    const centro = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2]
+    const distancia = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
+    function tocar(e) {
+      if (e.touches.length !== 2 || !e.target.closest?.('.nx-visor') || e.target.closest('[role="dialog"], .nx-floating, .nx-page-controls, .nx-visor__head')) return
+      if (lapizApoyado()) return   // palma apoyada mientras se escribe con el lápiz
+      e.preventDefault()
+      empiezanDosDedos()
+      if (g) terminar()
+      const [cx, cy] = centro(e.touches)
+      // Mientras los dos dedos solo se desplazan, la hoja se desplaza de verdad (se ven las hojas siguientes);
+      // cuando empiezan a separarse o juntarse, comienza la vista previa del zoom.
+      g = { tipo: 'toque', d0: distancia(e.touches), c: [cx, cy], zoom: false }
+    }
+    function moverToque(e) {
+      if (!g || g.tipo !== 'toque' || e.touches.length < 2) return
+      e.preventDefault()
+      const c = centro(e.touches), d = distancia(e.touches)
+      if (!g.zoom) {
+        if (Math.abs(d / g.d0 - 1) < 0.06) { desplazar(g.c[0] - c[0], g.c[1] - c[1]); g.c = c; return }
+        const m = medir('toque', c[0], c[1])
+        if (!m) return
+        // El zoom sigue la distancia entre los dedos desde que se apoyaron (el umbral no se pierde).
+        g = { ...m, d0: g.d0, zoom: true }
+      }
+      g.s = acotar(d / g.d0)
+      g.c = c
+      pintar()
+    }
+    function soltarToque(e) {
+      if (!g || g.tipo !== 'toque' || e.touches.length >= 2) return
+      terminanDosDedos()
+      if (!g.zoom) { g = null; window.dispatchEvent(new Event('nx-zoom-fin')); return }
+      terminar()
+    }
+    // Ctrl + rueda y el pellizco del touchpad (que el navegador entrega como rueda con Ctrl).
+    function rueda(e) {
+      if (!e.ctrlKey || !e.target.closest?.('.nx-visor') || e.target.closest('[role="dialog"]')) return
+      e.preventDefault()
+      if (!g) g = medir('rueda', e.clientX, e.clientY)
+      if (!g || g.tipo !== 'rueda') return
+      // El touchpad entrega pasos pequeños (se sigue el pellizco tal cual); cada «clic» de la rueda del mouse
+      // amplía o reduce como máximo un 28 %.
+      const paso = Math.max(-25, Math.min(25, e.deltaMode === 1 ? e.deltaY * 20 : e.deltaY))
+      g.s = acotar(g.s * Math.exp(-paso * 0.01))
+      pintar()
+      clearTimeout(g.espera)
+      g.espera = setTimeout(terminar, 250)
+    }
+    // Safari en Mac (pellizco del touchpad) y en iPad: sus gestos propios ampliarían la página entera.
+    function gestoSafari(e) {
+      e.preventDefault()
+      if (e.type === 'gesturestart' && !g && e.target.closest?.('.nx-visor') && !('ontouchstart' in window)) g = medir('safari', e.clientX, e.clientY)
+      if (g?.tipo !== 'safari') return
+      if (e.type === 'gesturechange') { g.s = acotar(e.scale); pintar() }
+      if (e.type === 'gestureend') terminar()
+    }
+    function teclas(e) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      const k = e.key
+      if (k === '+' || k === '=') { e.preventDefault(); acercarRef.current() }
+      else if (k === '-') { e.preventDefault(); alejarRef.current() }
+      else if (k === '0') { e.preventDefault(); zoomGesto.current.cambiarZoom(1) }
+    }
+    const opciones = { passive: false, capture: true }
+    document.addEventListener('touchstart', tocar, opciones)
+    document.addEventListener('touchmove', moverToque, opciones)
+    document.addEventListener('touchend', soltarToque, true)
+    document.addEventListener('touchcancel', soltarToque, true)
+    window.addEventListener('wheel', rueda, { passive: false })
+    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, gestoSafari, { passive: false })
+    window.addEventListener('keydown', teclas, true)
+    return () => {
+      if (g) { clearTimeout(g.espera); if (g.el) limpiar(g, true); g = null }
+      document.removeEventListener('touchstart', tocar, opciones)
+      document.removeEventListener('touchmove', moverToque, opciones)
+      document.removeEventListener('touchend', soltarToque, true)
+      document.removeEventListener('touchcancel', soltarToque, true)
+      window.removeEventListener('wheel', rueda)
+      for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.removeEventListener(t, gestoSafari)
+      window.removeEventListener('keydown', teclas, true)
+    }
+  }, [pdf])
+  const acercarRef = useRef(acercar), alejarRef = useRef(alejar)
+  acercarRef.current = acercar; alejarRef.current = alejar
+
+  // Al elegir equipo desde el visor, la configuración se aplica sin recargar.
+  useEffect(() => {
+    const aplicar = e => { const p = e.detail; if (!p) return; setEntrada(p.entrada); setVista(p.vista); setZoom(acotarZoom(p.zoom)) }
+    window.addEventListener(EVENTO_EQUIPO, aplicar)
+    return () => window.removeEventListener(EVENTO_EQUIPO, aplicar)
+  }, [])
 
   // Atajos de teclado: herramientas, deshacer/rehacer, guardar, buscar, marcar, pantalla completa, ayuda y páginas.
   useEffect(() => {
@@ -405,7 +662,7 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
     action={<Button onClick={() => navigate('/biblioteca')}>Volver a mis documentos</Button>}>Tu administrador lo quitó de tu biblioteca o cambió tu acceso.</EmptyState>}</div></main>
 
   const guardado = ESTADO_GUARDADO[anot.estado]
-  const opciones = editable && ['dibujo', 'lapiz', 'resaltado', 'subrayado', 'texto'].includes(herramienta)
+  const opciones = editable && ['dibujo', 'lapiz', 'resaltado', 'subrayado', 'texto', 'borrador'].includes(herramienta)
   const conTexto = textos[pagina] ?? true
   const sinTexto = !conTexto && ['resaltado', 'subrayado'].includes(herramienta)
   const marca = `${usuario} · ${fechaHora(apertura)}`
@@ -415,13 +672,13 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
   const pagina_ = (n, w, alto) => <Pagina key={n} pdf={pdf} numero={n} ancho={w} altoInicial={alto} anotaciones={porPagina.get(n) || VACIO}
     herramienta={editable ? herramienta : 'seleccion'} color={color} grosor={grosor} editable={editable} marca={marca} entrada={entrada}
     consulta={consultaPagina} activa={ubicacion?.pagina === n ? ubicacion.local : -1} salto={ubicacion?.pagina === n ? salto : 0}
-    marcador={marcadores[n]} onCrear={anot.crear} onBorrar={anot.borrar} onTexto={avisosDe(n).texto} onMedida={avisosDe(n).medida}
-    informar={informar} irDestino={irDestino} alArrastrar={alArrastrar} />
+    marcador={marcadores[n]} goma={goma} tamanoGoma={tamanoGoma} onCrear={anot.crear} onReemplazar={anot.reemplazar} onTexto={avisosDe(n).texto} onMedida={avisosDe(n).medida}
+    informar={informar} irDestino={irDestino} abrirWeb={setEnlaceWeb} alArrastrar={alArrastrar} />
   const opcionesLectura = [
     ...VISTAS.map(([v, texto, icono]) => ({ label: texto, icon: icono, checked: vista === v, onSelect: () => elegirVista(v) })), 'divider',
     ...PAPELES.map(([p, texto]) => ({ label: texto, icon: p === 'noche' ? 'moon' : p === 'sepia' ? 'sun-dim' : 'sun', checked: papel === p, onSelect: () => elegirPapel(p) })),
-    ...(editable ? ['divider', ...ENTRADAS.map(([e, texto, icono]) => ({ label: 'Entrada: ' + texto + (e === 'lapiz' && lapizVisto && entrada !== 'lapiz' ? ' (lápiz detectado)' : ''),
-      icon: icono, checked: entrada === e, onSelect: () => setEntrada(e) }))] : []),
+    ...(editable ? ['divider', { titulo: 'Modo de uso' }, ...ENTRADAS.map(([e, texto, icono]) => ({ label: texto + (e === 'lapiz' && lapizVisto && entrada !== 'lapiz' ? ' (lápiz detectado)' : ''),
+      icon: icono, checked: entrada === e, onSelect: () => setEntrada(e) })), { label: 'Elegir mi equipo…', icon: 'tablet', onSelect: () => setEquipo(true) }] : []),
     'divider',
     pantallaCompletaDisponible() && { label: completa ? 'Salir de pantalla completa (F)' : 'Pantalla completa (F)', icon: completa ? 'minimize' : 'fullscreen', onSelect: alternarPantallaCompleta },
     { label: 'Atajos de teclado (?)', icon: 'keyboard', onSelect: () => setAtajos(true) },
@@ -470,7 +727,17 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
           <IconButton icon="redo-2" label="Rehacer (Ctrl+Mayús+Z)" onClick={anot.rehacer} disabled={!anot.puedeRehacer} />
         </div> : <div className="nx-readonly"><Icon name={admin ? 'eye' : 'lock'} size={16} />{admin ? `Vista previa · versión ${numeroVersion}${numeroVersion === vigente ? ' (vigente)' : ''} · sin anotaciones de estudiantes`
           : 'Versión anterior · Solo consulta de tus anotaciones'}</div>}
-        {opciones && <div className="nx-tool-options" role="group" aria-label="Opciones de la herramienta">
+        {opciones && herramienta === 'borrador' && <div className="nx-tool-options" role="group" aria-label="Opciones del borrador">
+          <fieldset className="nx-segmento nx-segmento--barra"><legend className="nx-sr-only">Qué borra la goma</legend>
+            <div className="nx-segmento__opciones">{GOMAS.map(([g, texto, corto]) => <label key={g} className="nx-segmento__opcion">
+              <input type="radio" name="goma" value={g} checked={goma === g} onChange={() => elegirGoma(g)} aria-label={texto} />
+              <span className="nx-solo-ancho" aria-hidden="true">{texto}</span><span className="nx-solo-angosto" aria-hidden="true">{corto}</span></label>)}</div>
+          </fieldset>
+          <span className="nx-toolbar__divider" style={{ height: 20 }} /><span className="nx-caption nx-muted nx-solo-ancho">Tamaño</span>
+          {[8, 13, 20].map((d, i) => <button key={d} type="button" className="nx-thickness nx-thickness--goma" aria-pressed={tamanoGoma === i}
+            aria-label={'Goma ' + ['pequeña', 'mediana', 'grande'][i]} onClick={() => elegirTamanoGoma(i)}><i style={{ width: d, height: d }} /></button>)}
+        </div>}
+        {opciones && herramienta !== 'borrador' && <div className="nx-tool-options" role="group" aria-label="Opciones de la herramienta">
           <span className="nx-caption nx-muted">Color</span>
           {COLORES.map(([nombre, valor]) => <button key={valor} type="button" className="nx-swatch" aria-pressed={color === valor} aria-label={nombre}
             title={nombre} onClick={() => setColor(valor)}><i style={{ background: valor }} /></button>)}
@@ -503,9 +770,9 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
       <output aria-live="polite">{pagina} / {pdf.numPages}</output>
       <IconButton icon="chevron-right" size="sm" label="Página siguiente" tooltip={false} disabled={pagina === pdf.numPages} onClick={() => desplazar(pagina + 1, true)} />
       <span className="nx-page-controls__divider" />
-      <IconButton icon="zoom-out" size="sm" label="Alejar" tooltip={false} disabled={zoom === ZOOMS[0]} onClick={() => cambiarZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} />
+      <IconButton icon="zoom-out" size="sm" label="Alejar" tooltip={false} disabled={zoom <= ZOOM_MIN} onClick={alejar} />
       <output>{Math.round(zoom * 100)} %</output>
-      <IconButton icon="zoom-in" size="sm" label="Acercar" tooltip={false} disabled={zoom === ZOOMS.at(-1)} onClick={() => cambiarZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])} />
+      <IconButton icon="zoom-in" size="sm" label="Acercar" tooltip={false} disabled={zoom >= ZOOM_MAX} onClick={acercar} />
       <span className="nx-page-controls__divider nx-page-controls__ajustar" />
       <IconButton icon="maximize-2" size="sm" label="Ajustar a la pantalla" tooltip={false} onClick={() => cambiarZoom(1)} className="nx-page-controls__ajustar" />
       <span className="nx-page-controls__divider" />
@@ -520,6 +787,13 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
         trigger={p => <IconButton {...p} icon="palette" size="sm" label="Opciones de lectura" tooltip={false} />} />
     </nav>}
     {atajos && <Atajos onClose={() => setAtajos(false)} />}
+    {equipo && <ElegirEquipo onClose={() => setEquipo(false)} />}
+    {enlaceWeb && <Modal size="sm" title="¿Abrir este enlace?" onClose={() => setEnlaceWeb(null)} footer={<>
+      <Button variant="secondary" onClick={() => setEnlaceWeb(null)}>Cancelar</Button>
+      <Button icon="external-link" onClick={() => { window.open(enlaceWeb, '_blank', 'noopener,noreferrer'); setEnlaceWeb(null) }}>Abrir en otra pestaña</Button></>}>
+      <p className="nx-body-sm nx-muted">Este enlace del documento lleva a una página fuera de JHApuntes:</p>
+      <p className="nx-body-sm nx-enlace-web">{enlaceWeb}</p>
+    </Modal>}
     {celebrar && <Celebracion titulo={doc?.titulo} onSeguir={() => setCelebrar(false)} onSalir={() => { setCelebrar(false); volver() }} />}
     {salir && <Modal size="sm" title="No se pudieron guardar tus últimos cambios" onClose={() => setSalir(null)} footer={<>
       <Button variant="text" onClick={() => setSalir(null)}>Seguir aquí</Button>

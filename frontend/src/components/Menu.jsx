@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 
-// C05 · Menú desplegable de acciones. «items» admite { label, icon, onSelect, danger, checked } o 'divider'.
+// C05 · Menú desplegable de acciones. «items» admite { label, icon, onSelect, danger, checked }, { titulo } o 'divider'.
 // «arriba» lo abre sobre el botón (por ejemplo, en la barra inferior del visor).
 export function Menu({ trigger, items, label = 'Acciones', arriba = false }) {
   const [abierto, setAbierto] = useState(false)
@@ -27,6 +27,7 @@ export function Menu({ trigger, items, label = 'Acciones', arriba = false }) {
     {abierto && <div className={arriba ? 'nx-menu nx-menu--arriba' : 'nx-menu'} role="menu" aria-label={label} onKeyDown={mover}>
       {items.filter(Boolean).map((item, i) => item === 'divider'
         ? <div key={i} className="nx-menu__divider" role="separator" />
+        : item.titulo ? <div key={i} className="nx-menu__titulo nx-caption nx-muted" role="presentation">{item.titulo}</div>
         : <button key={i} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked}
           className={'nx-menu__item' + (item.danger ? ' nx-menu__item--danger' : '')}
           onClick={() => { setAbierto(false); item.onSelect() }}>
