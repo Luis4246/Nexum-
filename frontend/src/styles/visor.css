@@ -1,5 +1,10 @@
 /* C-12 · Visor y editor PDF (página 03 · C07). */
 .nx-visor { min-height: 100vh; background: var(--nx-surface-sunken); touch-action: pan-x pan-y; }
+/* Vista continua: el desplazamiento con el dedo lo hace el visor, sin inercia (Visor.jsx), también desde la cabecera
+   y las barras. El panel lateral y los menús conservan su propio desplazamiento. */
+/* Va en cada elemento: Chrome no lo hereda dentro de la columna de hojas, que se desplaza de lado. */
+.nx-visor:not(.nx-visor--hojas), .nx-visor:not(.nx-visor--hojas) * { touch-action: none; }
+.nx-visor:not(.nx-visor--hojas) :is(.nx-lateral, .nx-lateral *, [role="menu"], [role="menu"] *, [role="dialog"], [role="dialog"] *) { touch-action: pan-x pan-y; }
 /* Dentro del visor el pellizco amplía el documento (Visor.jsx), no la página del navegador. Mientras dura el gesto
    solo se estiran las imágenes de las hojas; el texto seleccionable, los enlaces y las coincidencias vuelven al soltar. */
 /* Durante el gesto lo estirado no se sale de su columna (no tapa el panel lateral). */

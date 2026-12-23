@@ -369,6 +369,63 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
     if (v === 'hojas' && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) setPagina(Math.min(total, Math.max(1, p + (dx < 0 ? 1 : -1))))
   }, [])
 
+  // Vista continua con el dedo, sin inercia: la hoja sigue al dedo y se detiene en cuanto se levanta. El navegador
+  // lanzaba el documento con un deslizamiento rápido y pasaban varias páginas solas. Aquí el CSS le quita al
+  // navegador el desplazamiento con el dedo (touch-action: none) y se hace a mano, también desde la cabecera y las barras.
+  // No interviene cuando el toque lo usa la hoja (herramientas de dibujo, resaltado y borrador, o el dedo en
+  // «Solo lápiz» con una herramienta, que ya desplaza sin inercia), ni con dos dedos (zoom), ni al mantener
+  // presionado para seleccionar texto.
+  const modoArrastre = useRef({})
+  modoArrastre.current = { vista, entrada }
+  useEffect(() => {
+    if (!pdf) return
+    let a = null
+    const toques = new Set()
+    function bajar(e) {
+      if (e.pointerType === 'touch') toques.add(e.pointerId)
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return
+      a = null
+      const { vista: v, entrada: en } = modoArrastre.current
+      if (v !== 'continua' || toques.size > 1) return
+      const t = e.target
+      if (!t.closest?.('.nx-visor') || t.closest('.nx-lateral, [role="dialog"], [role="menu"], input, textarea, select')) return
+      // La hoja usa el toque cuando tiene una herramienta activa (dibujar, resaltar, borrar) o, en «Solo lápiz»,
+      // para desplazar con el dedo por su cuenta: su capa de captura lo recibe.
+      if (t.closest('.nx-captura')) return
+      // En «Solo lápiz» el lápiz no desplaza.
+      if (e.pointerType === 'pen' && en === 'lapiz') return
+      a = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, activo: false }
+    }
+    function mover(e) {
+      if (!a || e.pointerId !== a.id) return
+      if (toques.size > 1) { a = null; return }
+      const dx = e.clientX - a.x, dy = e.clientY - a.y
+      if (!a.activo) {
+        if (Math.hypot(dx, dy) < 8) return
+        // Se mantuvo presionado sin moverse: el navegador está seleccionando texto, no se desplaza.
+        if (e.timeStamp - a.t > 450) { a = null; return }
+        a.activo = true
+      }
+      window.scrollBy(0, -dy)
+      document.querySelector('.nx-page-wrap')?.scrollBy(-dx, 0)
+      a.x = e.clientX; a.y = e.clientY
+    }
+    function soltar(e) {
+      toques.delete(e.pointerId)
+      if (a && e.pointerId === a.id) a = null
+    }
+    document.addEventListener('pointerdown', bajar, true)
+    document.addEventListener('pointermove', mover, true)
+    document.addEventListener('pointerup', soltar, true)
+    document.addEventListener('pointercancel', soltar, true)
+    return () => {
+      document.removeEventListener('pointerdown', bajar, true)
+      document.removeEventListener('pointermove', mover, true)
+      document.removeEventListener('pointerup', soltar, true)
+      document.removeEventListener('pointercancel', soltar, true)
+    }
+  }, [pdf])
+
   // Búsqueda: al llegar resultados nuevos se va a la primera coincidencia desde la página actual.
   const ubicacion = activa >= 0 ? busqueda.ubicar(activa) : null
   function irCoincidencia(i) {
@@ -783,8 +840,9 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
           className={marcadorActual ? 'nx-marcar nx-marcar--' + marcadorActual : 'nx-marcar'}
           label={marcadorActual ? `Página marcada: ${MARCADORES.find(m => m[0] === marcadorActual)[1]} (M)` : 'Marcar página (M)'} />} />
         : marcadorActual && <Icon name="bookmark-check" size={16} className={'nx-marcar nx-marcar--' + marcadorActual} />}
-      <Menu arriba label="Opciones de lectura" items={opcionesLectura}
-        trigger={p => <IconButton {...p} icon="palette" size="sm" label="Opciones de lectura" tooltip={false} />} />
+      {/* Ajustes del visor (vista, papel, modo de uso, pantalla completa y atajos): la tuerca, como en Configuración. */}
+      <Menu arriba label="Ajustes del visor" items={opcionesLectura}
+        trigger={p => <IconButton {...p} icon="settings" size="sm" label="Ajustes del visor" tooltip={false} />} />
     </nav>}
     {atajos && <Atajos onClose={() => setAtajos(false)} />}
     {equipo && <ElegirEquipo onClose={() => setEquipo(false)} />}
