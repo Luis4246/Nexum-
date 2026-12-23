@@ -1,6 +1,8 @@
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import transaction
+from django.http import JsonResponse
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.response import Response
@@ -18,6 +20,9 @@ class MantenimientoMiddleware:
 
     def __call__(self, request):
         if request.path.startswith("/api/"):
+            if settings.MODO_MANTENIMIENTO:
+                return JsonResponse({"detail": "Estamos haciendo una mejora en la plataforma. Vuelve a intentarlo en "
+                                               "unos minutos."}, status=503, headers={"Retry-After": "300"})
             mantenimiento()
         return self.get_response(request)
 
@@ -49,25 +54,43 @@ class AutenticacionJWT(JWTAuthentication):
         return usuario
 
 
-@transaction.atomic
 def login(request):
     nombre, clave = request.data.get("username"), request.data.get("password")
     if not isinstance(nombre, str) or not isinstance(clave, str):
         raise ValidationError("Ingresa el usuario y la contraseña.")
-    usuario = Usuario.objects.filter(username=nombre).first()
-    ahora = timezone.now()
-    if usuario and usuario.bloqueo and usuario.bloqueo > ahora:
+    leido = Usuario.objects.filter(username=nombre).first() if "\x00" not in nombre else None
+    if leido is None:
+        return Response({"detail": "Credenciales incorrectas."}, status=401)
+    if leido.bloqueo and leido.bloqueo > timezone.now():
         return Response({"detail": "Cuenta bloqueada temporalmente."}, status=429)
-    if not usuario or not usuario.check_password(clave):
-        if usuario:
-            usuario.fallos = 1 if usuario.bloqueo else usuario.fallos + 1
-            usuario.bloqueo = ahora + timedelta(minutes=15) if usuario.fallos >= 5 else None
-            usuario.save()
-            registrar(usuario, "login.fallido")
+    # Revisar una contraseña es lento a propósito. Se hace antes de reservar nada en la base, para que el ingreso
+    # de un estudiante no deje esperando a los demás.
+    correcta = leido.check_password(clave)
+    return ingresar(request, leido, clave, correcta)
+
+
+@transaction.atomic
+def ingresar(request, leido, clave, correcta):
+    """Decide el ingreso con la fila del usuario reservada: dos ingresos simultáneos a la misma cuenta pasan de a uno.
+    Sin la reserva, en PostgreSQL ambos leerían los mismos datos y fallarían el límite de intentos y «una sesión a la vez»."""
+    usuario = Usuario.objects.select_for_update().filter(pk=leido.pk).first()
+    ahora = timezone.now()
+    if usuario is None:
+        return Response({"detail": "Credenciales incorrectas."}, status=401)
+    # Otro intento pudo bloquear la cuenta mientras se revisaba la contraseña.
+    if usuario.bloqueo and usuario.bloqueo > ahora:
+        return Response({"detail": "Cuenta bloqueada temporalmente."}, status=429)
+    if usuario.password != leido.password:   # la contraseña cambió mientras se revisaba
+        correcta = usuario.check_password(clave)
+    if not correcta:
+        usuario.fallos = 1 if usuario.bloqueo else usuario.fallos + 1
+        usuario.bloqueo = ahora + timedelta(minutes=15) if usuario.fallos >= 5 else None
+        usuario.save(update_fields=["fallos", "bloqueo"])
+        registrar(usuario, "login.fallido")
         return Response({"detail": "Credenciales incorrectas."}, status=401)
     usuario.fallos = 0
     usuario.bloqueo = None
-    usuario.save()
+    usuario.save(update_fields=["fallos", "bloqueo"])
     if not habilitado(usuario):
         causa = motivo(usuario)
         registrar(usuario, "login.denegado", motivo=causa)

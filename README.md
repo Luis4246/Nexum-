@@ -1,6 +1,6 @@
 # JHApuntes
 
-Plataforma privada de gestión y anotación de PDF, con dos roles: administrador y cliente. El backend Django utiliza SQLite y almacena los archivos en `privado/`. El panel React se encuentra en `frontend/`. La aplicación Django `biblioteca/` concentra los modelos, la autenticación, los permisos, los servicios y las rutas bajo `/api/`.
+Plataforma privada de gestión y anotación de PDF, con dos roles: administrador y cliente. El backend Django utiliza PostgreSQL y almacena los archivos en `privado/` (o en Cloudflare R2, si se configura). El panel React se encuentra en `frontend/`. La aplicación Django `biblioteca/` concentra los modelos, la autenticación, los permisos, los servicios y las rutas bajo `/api/`.
 
 ## Estructura del proyecto
 
@@ -18,15 +18,18 @@ frontend/              Interfaz React (Vite)
   src/pages/           Pantallas: general (acceso), admin y cliente
   src/visor/           Visor y editor PDF del cliente
   src/services/        Llamadas a la API agrupadas por área
-db.sqlite3             Base de datos local
+docker-compose.yml     PostgreSQL para trabajar en el equipo
+.env                   Variables del equipo (se copia de .env.example; no se sube a git)
 privado/               Archivos PDF de los usuarios
 ```
 
 ## Inicio en Windows
 
-Desde la carpeta que contiene `manage.py`, con Python 3.13 y Node.js 22.12 o superior:
+Desde la carpeta que contiene `manage.py`, con Python 3.13, Node.js 22.12 o superior y Docker Desktop abierto:
 
 ```powershell
+docker compose up -d --wait
+Copy-Item .env.example .env
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 .\.venv\Scripts\python manage.py migrate
@@ -42,6 +45,21 @@ npm.cmd run dev --prefix frontend
 ```
 
 Abre [la biblioteca local](http://localhost:5173). Vite envía las peticiones de `/api/` al backend del puerto 8000.
+
+Si tienes un `db.sqlite3` anterior, cópialo a PostgreSQL en vez de crear un administrador nuevo:
+
+```powershell
+.\.venv\Scripts\python manage.py traspasar_sqlite db.sqlite3
+.\.venv\Scripts\python manage.py ordenar_pdf
+```
+
+Sin `DATABASE_URL`, el backend sigue usando `db.sqlite3`.
+
+## Apertura de los PDF
+
+El visor pide el PDF por partes: abre con los datos necesarios para la primera hoja y trae el resto a medida que se lee. La primera búsqueda dentro de un documento sí lo descarga completo y muestra el avance. Cada parte se pide con los mismos permisos que el documento.
+
+Para que esto funcione bien, al subir un PDF se reordena por dentro (`biblioteca/archivos.py`), sin cambiar su contenido. `ordenar_pdf` hace lo mismo con los que ya estaban; conserva cada archivo anterior, salvo que se use `--borrar-anteriores`.
 
 ## Primer uso
 
@@ -148,6 +166,51 @@ Render publica desde **main**. Estos pasos llevan los cambios de JHApuntes a pro
 5. **Si algo sale mal.** Desde **Shell** de `nexum-api` ejecuta `python manage.py migrate biblioteca 0005` (quita lo agregado por la 0006, la 0007 y la 0008: marcadores, repaso, avisos, días de estudio, íconos de perfil y preferencias; conserva cuentas, documentos y anotaciones) y después revierte la fusión en `main` con `git revert -m 1 <commit de la fusión>` y `git push`. Como último recurso, restaura la copia del disco desde la página **Disk**: se pierde todo lo ocurrido después de esa copia.
 
 **Qué notarán los estudiantes el primer día.** Quien había elegido un tema en su navegador tendrá que elegirlo una vez más en **Configuración**; desde entonces lo acompaña en todos sus equipos (el tema del navegador no se adopta porque en un equipo compartido podría ser de otra persona). Los avisos que ya habían ocultado siguen ocultos y la guía de bienvenida no se repite a quien ya la vio en ese navegador: la cuenta adopta ambas cosas la primera vez que entra.
+
+## Pasar producción a PostgreSQL
+
+Publicar este código no cambia la base: mientras `nexum-api` no tenga `DATABASE_URL`, sigue con SQLite. Eso permite hacer el cambio por pasos.
+
+1. **Publicar el código** en `main` y comprobar que la plataforma funciona igual.
+2. **Ordenar los PDF.** Revisa el espacio con `df -h /var/data`: se guarda una copia nueva de cada PDF. En **Shell** de `nexum-api` ejecuta `python manage.py ordenar_pdf`.
+3. **Crear la base.** En Render, **New → Postgres**, en la misma región que `nexum-api`. Tiene costo mensual.
+4. **Revisar los datos sin escribir nada.** En **Shell**, con la dirección interna de la base:
+
+   ```bash
+   export DATABASE_URL='<Internal Database URL>'
+   python manage.py migrate
+   python manage.py traspasar_sqlite /var/data/db.sqlite3 --revisar
+   ```
+
+5. **Avisar a los estudiantes y pausar.** En **Environment** define `MODO_MANTENIMIENTO` con el valor `1`. La API responde que hay una mejora en curso y nadie puede guardar.
+6. **Respaldar y copiar.** Otra vez en **Shell** (el despliegue anterior cerró la sesión, así que hay que repetir el `export`):
+
+   ```bash
+   python -c "import sqlite3; a=sqlite3.connect('/var/data/db.sqlite3'); b=sqlite3.connect('/var/data/respaldo-antes-postgres.sqlite3'); a.backup(b); b.close()"
+   export DATABASE_URL='<Internal Database URL>'
+   python manage.py traspasar_sqlite /var/data/db.sqlite3
+   ```
+
+   El comando compara cada registro después de copiarlo. Si algo no calza, no deja nada escrito en PostgreSQL.
+7. **Cambiar.** En **Environment** agrega `DATABASE_URL` y quita `MODO_MANTENIMIENTO`. Prueba el ingreso, un PDF, una anotación y una cuenta nueva.
+
+**Volver atrás.** Quita `DATABASE_URL` y la API vuelve a SQLite. Lo guardado en PostgreSQL después del cambio no estará ahí. Conserva `db.sqlite3` al menos dos semanas.
+
+## PDF en Cloudflare R2
+
+Está apagado hasta que exista `R2_BUCKET`. Encendido, la API entrega al visor un enlace que vence en 2 minutos (`R2_ENLACE_SEGUNDOS`) y el PDF viaja directo desde Cloudflare. Quien tenga ese enlace puede abrir el archivo hasta que venza; si se suspende una cuenta, un enlace ya entregado también dura hasta entonces.
+
+1. En Cloudflare crea un bucket **privado** y una clave de API de R2 con permiso de lectura y escritura solo para ese bucket.
+2. En la configuración **CORS** del bucket, con la dirección de la página web:
+
+   ```json
+   [{ "AllowedOrigins": ["https://<dirección de nexum-web>"], "AllowedMethods": ["GET"],
+      "AllowedHeaders": ["range"], "ExposeHeaders": ["Content-Range"], "MaxAgeSeconds": 3600 }]
+   ```
+
+3. Sin definir todavía las variables en el servicio, expórtalas en **Shell** y copia los PDF: `python manage.py mover_pdf_a_r2`. No borra nada del disco y se puede repetir.
+4. Define en **Environment** `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY`. Si se subió algún PDF entre los pasos 3 y 4, repite el comando.
+5. Los PDF necesitan una segunda copia aparte: R2 no recupera un archivo borrado por error.
 
 ## Despliegue en Render
 

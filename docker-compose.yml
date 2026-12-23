@@ -1,0 +1,19 @@
+# PostgreSQL para trabajar en el equipo. Solo acepta conexiones desde este computador.
+services:
+  base:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: jhapuntes
+      POSTGRES_USER: jhapuntes
+      POSTGRES_PASSWORD: jhapuntes
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - base-jhapuntes:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jhapuntes -d jhapuntes"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  base-jhapuntes:

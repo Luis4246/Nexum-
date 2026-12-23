@@ -15,6 +15,10 @@ import secrets
 from datetime import timedelta
 from pathlib import Path
 
+import dj_database_url
+from corsheaders.defaults import default_headers
+from dotenv import load_dotenv
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -23,6 +27,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
+# En el equipo, las variables se leen del archivo .env (no se sube a git). En Render se definen en el panel.
+if os.environ.get('RENDER') != 'true':
+    load_dotenv(BASE_DIR / '.env')
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 ON_RENDER = os.environ.get("RENDER") == "true"
 if ON_RENDER and not SECRET_KEY:
@@ -97,12 +104,20 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': DATA_DIR / 'db.sqlite3',
+# La base es PostgreSQL y se indica en DATABASE_URL. Sin esa variable se usa el archivo SQLite anterior: permite
+# publicar este código antes de crear la base nueva, y volver atrás quitando la variable.
+DATABASE_URL = os.environ.get('DATABASE_URL')
+if DATABASE_URL:
+    # Cada hilo conserva su conexión un minuto en vez de abrir una por petición, y la comprueba antes de usarla.
+    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=60, conn_health_checks=True)}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': DATA_DIR / 'db.sqlite3',
+            'OPTIONS': {'transaction_mode': 'IMMEDIATE', 'timeout': 20},
+        }
     }
-}
 
 
 # Password validation
@@ -150,7 +165,35 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTH_USER_MODEL = "biblioteca.Usuario"
 MEDIA_ROOT = DATA_DIR / "privado"
-DATABASES["default"]["OPTIONS"] = {"transaction_mode": "IMMEDIATE", "timeout": 20}
+
+# PDF en Cloudflare R2 (compatible con S3). Está apagado mientras no exista R2_BUCKET: los PDF siguen en MEDIA_ROOT.
+# Encendido, el visor los pide directo a Cloudflare con enlaces firmados que vencen en R2_ENLACE_SEGUNDOS.
+R2_BUCKET = os.environ.get("R2_BUCKET")
+R2_ENLACE_SEGUNDOS = int(os.environ.get("R2_ENLACE_SEGUNDOS", "120"))
+if R2_BUCKET:
+    from botocore.config import Config
+    STORAGES = {
+        "default": {"BACKEND": "storages.backends.s3.S3Storage", "OPTIONS": {
+            "bucket_name": R2_BUCKET,
+            "endpoint_url": os.environ["R2_ENDPOINT"],
+            "access_key": os.environ["R2_ACCESS_KEY_ID"],
+            "secret_key": os.environ["R2_SECRET_ACCESS_KEY"],
+            "region_name": "auto",
+            "default_acl": None,
+            "file_overwrite": False,
+            "client_config": Config(signature_version="s3v4", s3={"addressing_style": "path"},
+                                    request_checksum_calculation="when_required",
+                                    response_checksum_validation="when_required"),
+        }},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+
+# Con MODO_MANTENIMIENTO=1 la API responde 503: nadie guarda nada mientras se copian los datos a otra base.
+MODO_MANTENIMIENTO = os.environ.get("MODO_MANTENIMIENTO") == "1"
+
+# El visor pide los PDF por partes: envía Range y lee Content-Range (en producción la web y la API son sitios distintos).
+CORS_ALLOW_HEADERS = [*default_headers, "range"]
+CORS_EXPOSE_HEADERS = ["Content-Range"]
 CORS_ALLOWED_ORIGINS = [os.environ["FRONTEND_ORIGIN"].rstrip("/")] if ON_RENDER else ["http://localhost:5173", "http://127.0.0.1:5173"]
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["biblioteca.auth.AutenticacionJWT"],

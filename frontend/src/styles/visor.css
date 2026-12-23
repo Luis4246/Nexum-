@@ -261,3 +261,8 @@
 
 /* Dirección de un enlace a una página web, en la ventana que pide confirmar antes de abrirlo. */
 .nx-enlace-web { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--nx-surface-sunken); overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 13px; }
+
+/* Hoja que todavía no llega: el PDF se pide por partes. El aviso aparece solo si tarda. */
+.nx-lienzos:empty::after { content: 'Cargando página…'; position: absolute; inset: 0; display: grid; place-items: center; color: #6b6560;
+  font: 500 14px/1.4 'Inter', sans-serif; opacity: 0; animation: nx-hoja-espera .2s .5s forwards; pointer-events: none; }
+@keyframes nx-hoja-espera { to { opacity: 1; } }

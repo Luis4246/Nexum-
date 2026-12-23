@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import worker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import 'pdfjs-dist/web/pdf_viewer.css'
 import '../styles/visor.css'
@@ -14,14 +14,15 @@ import { Modal } from '../components/Overlay'
 import ElegirEquipo from '../components/ElegirEquipo'
 import { EVENTO_EQUIPO } from '../utils/equipo'
 import { navigate } from '../router'
-import { anotaciones as leerAnotaciones, contenido, leerMarcadores, marcarPagina, miBiblioteca, quitarMarcador, registrarLectura } from '../services/biblioteca'
-import { listarDocumentos, vistaPrevia } from '../services/documentos'
+import { anotaciones as leerAnotaciones, estadoDocumento, leerMarcadores, marcarPagina, medidasDocumento, miDocumento, partesDocumento, quitarMarcador, registrarLectura } from '../services/biblioteca'
+import { medidasVistaPrevia, partesVistaPrevia, verDocumento } from '../services/documentos'
 import { fecha, fechaHora, plural } from '../utils/formato'
 import { Atajos, Celebracion, MARCADORES } from './Flotantes'
 import { COLORES } from './geometria'
 import Hojas from './Hojas'
 import Lateral from './Lateral'
 import Pagina from './Pagina'
+import { abrirPorPartes } from './partes'
 import useAnotaciones from './useAnotaciones'
 import useBusqueda from './useBusqueda'
 import useEntrada, { ENTRADAS, guardarPreferencia, preferencia } from './useEntrada'
@@ -48,6 +49,10 @@ const GOMAS = [['parte', 'Borrar una parte', 'Una parte'], ['entera', 'Marca ent
 const PAPELES = [['blanco', 'Papel blanco'], ['sepia', 'Papel sepia'], ['noche', 'Papel noche']]
 const ANCHO_PANEL = 1100   // bajo este ancho el panel lateral se abre sobre el documento
 const VACIO = []
+const FALLA_PARTE = 'No se pudo cargar una parte del documento. Vuelve a abrirlo; tus anotaciones guardadas no se pierden.'
+// La API responde 404 con un detalle cuando el documento ya no está asignado. Un 404 sin detalle es otra cosa
+// (por ejemplo, el servidor actualizándose) y no debe sacar al estudiante del documento.
+const noDisponible = e => e.response?.status === 404 && !!e.response.data?.detail
 const pantallaCompletaDisponible = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled)
 const enPantallaCompleta = () => !!(document.fullscreenElement || document.webkitFullscreenElement)
 
@@ -59,6 +64,8 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
   const [doc, setDoc] = useState(null)
   const [pdf, setPdf] = useState(null)
   const [error, setError] = useState('')
+  const [sinRed, setSinRed] = useState(false)              // se cortó la conexión mientras llegaba una hoja
+  const [avance, setAvance] = useState(0)                  // porcentaje al abrir el documento
   const anot = useAnotaciones()
   const [herramienta, setHerramienta] = useState('seleccion')
   const [color, setColor] = useState(COLOR_INICIAL.resaltado)
@@ -191,25 +198,25 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
   // Carga del documento (metadatos, PDF, anotaciones y marcadores de la versión abierta).
   useEffect(() => {
     let vigenteCarga = true, tarea
-    setPdf(null); setError(''); setPagina(1); setRango([1, 1]); setProporciones({}); setTextos({}); setMarcadores({})
+    setPdf(null); setAvance(0); setSinRed(false); setError(''); setPagina(1); setRango([1, 1]); setProporciones({}); setTextos({}); setMarcadores({})
     async function cargar() {
-      const lista = admin ? await listarDocumentos() : await miBiblioteca()
-      const meta = lista.find(d => d.id === id)
-      if (!meta) { if (vigenteCarga) setDoc(false); return }
-      const numero = versionPedida || meta.version
-      const [archivo, marcas, paginas] = admin ? [await vistaPrevia(id, numero), [], []]
-        : await Promise.all([contenido(id, numero), leerAnotaciones(id, numero), leerMarcadores(id, numero).catch(() => [])])
+      const meta = await (admin ? verDocumento(id) : miDocumento(id)).catch(e => { if (noDisponible(e)) return null; throw e })
       if (!vigenteCarga) return
-      const recursos = import.meta.env.DEV ? '/node_modules/pdfjs-dist/' : '/pdfjs/'
-      tarea = getDocument({ data: new Uint8Array(archivo), isEvalSupported: false, cMapUrl: recursos + 'cmaps/', cMapPacked: true,
-        standardFontDataUrl: recursos + 'standard_fonts/', wasmUrl: recursos + 'wasm/', iccUrl: recursos + 'iccs/' })
-      const cargado = await tarea.promise
+      if (!meta) { setDoc(false); return }
+      const numero = versionPedida || meta.version
+      tarea = abrirPorPartes((admin ? partesVistaPrevia : partesDocumento)(id, numero, meta.directo), {
+        alAvanzar: n => { if (vigenteCarga) setAvance(n) },
+        alFallar: e => { if (vigenteCarga) { setError(FALLA_PARTE); console.error(e) } },
+        alCortar: si => { if (vigenteCarga) setSinRed(si) },
+      })
+      const [cargado, marcas, paginas] = await Promise.all([tarea.promesa,
+        ...(admin ? [[], []] : [leerAnotaciones(id, numero), leerMarcadores(id, numero).catch(() => [])])])
       if (!vigenteCarga) return
       anot.reiniciar({ id, version: meta.version, editable: !admin && numero === meta.version }, marcas)
       setDoc(meta); setMarcadores(Object.fromEntries(paginas.map(m => [m.pagina, m.tipo]))); setPdf(cargado); salto0.current = paginaInicial
     }
     cargar().catch(e => { if (vigenteCarga) setError(e.response?.status === 404 ? 'Esta versión del documento no está disponible.' : mensaje(e)) })
-    return () => { vigenteCarga = false; tarea?.destroy() }
+    return () => { vigenteCarga = false; tarea?.cerrar() }
   }, [id, versionPedida, recarga])
 
   // Protección existente: cada 15 s se comprueba que el documento siga asignado y en la misma versión.
@@ -217,10 +224,12 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
     if (!doc || admin) return
     const revisar = async () => {
       try {
-        const actual = (await miBiblioteca()).find(d => d.id === id)
-        if (!actual) setDoc(false)
-        else if (actual.version !== doc.version) setAviso(`Tu administrador subió la versión ${actual.version} de este documento.`)
-      } catch { /* si la sesión terminó, el cliente HTTP ya redirige al inicio de sesión */ }
+        const actual = await estadoDocumento(id)
+        if (actual.version !== doc.version) setAviso(`Tu administrador subió la versión ${actual.version} de este documento.`)
+      } catch (e) {
+        if (noDisponible(e)) setDoc(false)
+        /* si la sesión terminó, el cliente HTTP ya redirige al inicio de sesión */
+      }
     }
     const t = setInterval(revisar, 15000)
     return () => clearInterval(t)
@@ -239,20 +248,14 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
   const ancho = Math.round(base * zoom)
   const altoDe = n => ancho * (proporciones[n] ?? proporciones[1] ?? 1.414)
 
-  // En segundo plano se leen las medidas de todas las páginas (sin dibujarlas), para que los marcos vacíos
-  // tengan su tamaño real desde el principio y la vista no salte en PDF con páginas de distinto tamaño.
+  // Los marcos vacíos tienen su tamaño real desde el principio, para que la vista no salte en PDF con páginas de
+  // distinto tamaño. Las medidas las informa el servidor: leerlas del PDF obligaría a descargarlo casi completo.
   useEffect(() => {
     if (!pdf) return
     let activo = true
-    async function medirTodas() {
-      const medidas = {}
-      for (let n = 1; n <= pdf.numPages && activo; n++) {
-        const v = (await pdf.getPage(n)).getViewport({ scale: 1 })
-        medidas[n] = v.height / v.width
-      }
-      if (activo) setProporciones(m => ({ ...medidas, ...m }))
-    }
-    medirTodas().catch(() => { /* si falla, se siguen usando las medidas de las páginas ya dibujadas */ })
+    ;(admin ? medidasVistaPrevia : medidasDocumento)(id, versionPedida || doc?.version).then(lista => {
+      if (activo) setProporciones(m => ({ ...Object.fromEntries(lista.map((p, i) => [i + 1, p]).filter(([, p]) => p)), ...m }))
+    }).catch(() => { /* si falla, se usan las medidas de las páginas ya dibujadas */ })
     return () => { activo = false }
   }, [pdf])
 
@@ -759,7 +762,7 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
             onChange={e => setConsulta(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); irCoincidencia(activa + (e.shiftKey ? -1 : 1)) } }} />
           <output className="nx-caption nx-muted nx-buscador__cuenta" aria-live="polite">{consulta.trim().length < 2 ? 'Escribe al menos 2 letras'
-            : busqueda.buscando ? 'Buscando…' : busqueda.total ? `${activa + 1} de ${busqueda.total}` : 'Sin resultados'}</output>
+            : busqueda.buscando ? (busqueda.avance != null ? `Buscando… ${busqueda.avance} %` : 'Buscando…') : busqueda.total ? `${activa + 1} de ${busqueda.total}` : 'Sin resultados'}</output>
           <IconButton icon="chevron-up" size="sm" label="Coincidencia anterior (Mayús+Enter)" tooltip={false} disabled={!busqueda.total} onClick={() => irCoincidencia(activa - 1)} />
           <IconButton icon="chevron-down" size="sm" label="Coincidencia siguiente (Enter)" tooltip={false} disabled={!busqueda.total} onClick={() => irCoincidencia(activa + 1)} />
           <IconButton icon="x" size="sm" label="Cerrar búsqueda (Esc)" tooltip={false} onClick={cerrarBuscador} />
@@ -810,8 +813,9 @@ export default function Visor({ id, version: versionPedida, usuario, paginaInici
       {editable && anot.estado === 'error' && anot.falla && <div className="nx-visor__alert"><InlineAlert type="warning"
         action={<Button variant="text" size="sm" onClick={anot.reintentar}>Reintentar</Button>}>{anot.falla}</InlineAlert></div>}
       {sinTexto && <div className="nx-visor__alert"><InlineAlert type="info">Esta página no tiene texto seleccionable (por ejemplo, un PDF escaneado). Usa el dibujo libre, el lápiz o el texto.</InlineAlert></div>}
+      {sinRed && <div className="nx-visor__alert"><InlineAlert type="warning">Se cortó la conexión. Las hojas que faltan se cargarán solas cuando vuelva tu internet.</InlineAlert></div>}
       {error && <div className="nx-visor__alert"><InlineAlert type="error" action={<Button variant="text" size="sm" onClick={() => setError('')}>Cerrar</Button>}>{error}</InlineAlert></div>}
-      {!pdf ? !error && <Spinner label="Abriendo documento…" />
+      {!pdf ? !error && <Spinner label={avance ? `Abriendo documento… ${avance} %` : 'Abriendo documento…'} />
         : vista === 'hojas' ? <Hojas total={pdf.numPages} pagina={pagina} ir={setPagina} proporcion={proporciones[pagina]} base={base} zoom={zoom}
           deslizable={!editable || herramienta === 'seleccion'}>{w => pagina_(pagina, w, w * (proporciones[pagina] ?? 1.414))}</Hojas>
         : <div className="nx-page-wrap nx-paginas">
