@@ -1,10 +1,15 @@
 import { api } from '../api'
+import { lectorDePartes } from './pdf'
 
 export const miBiblioteca = () => api.get('biblioteca/').then(r => r.data)
 
-// El PDF llega como datos binarios autenticados; nunca como enlace de descarga.
-export const contenido = (id, version) =>
-  api.get(`biblioteca/${id}/contenido/`, { responseType: 'arraybuffer', params: version ? { version } : {} }).then(r => r.data)
+// Un solo documento, para abrirlo en el visor, y lo mínimo para comprobar que sigue asignado.
+export const miDocumento = id => api.get(`biblioteca/${id}/`).then(r => r.data)
+export const estadoDocumento = id => api.get(`biblioteca/${id}/estado/`).then(r => r.data)
+// Proporción (alto/ancho) de cada página, para reservar su espacio sin descargar el PDF completo.
+export const medidasDocumento = (id, version) => api.get(`biblioteca/${id}/medidas/`, { params: { version } }).then(r => r.data.proporciones)
+// El PDF llega por partes, como datos binarios; nunca como enlace de descarga visible.
+export const partesDocumento = (id, version, directo) => lectorDePartes(`biblioteca/${id}/`, version, directo)
 
 export const anotaciones = (id, version) =>
   api.get(`biblioteca/${id}/destacados/`, { params: { version } }).then(r => r.data)

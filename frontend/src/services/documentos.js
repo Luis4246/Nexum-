@@ -1,4 +1,5 @@
 import { api } from '../api'
+import { lectorDePartes } from './pdf'
 import { miniaturaDePdf } from '../pdf'
 
 export const listarDocumentos = () => api.get('documentos/').then(r => r.data)
@@ -32,7 +33,10 @@ export const renombrarCarpeta = (id, nombre) => editarCarpeta(id, { nombre })
 
 // Portada del documento: imagen pequeña generada en el navegador (data URL) o vacía para quitarla.
 export const guardarMiniatura = (id, imagen) => api.put(`documentos/${id}/miniatura/`, { imagen })
-// Vista previa del administrador: el PDF de cualquier versión, como datos binarios autenticados.
+// Vista previa del administrador: cualquier versión, por partes en el visor o completa para generar la portada.
+export const verDocumento = id => api.get(`documentos/${id}/`).then(r => r.data)
+export const medidasVistaPrevia = (id, version) => api.get(`documentos/${id}/medidas/`, { params: { version } }).then(r => r.data.proporciones)
+export const partesVistaPrevia = (id, version, directo) => lectorDePartes(`documentos/${id}/`, version, directo)
 export const vistaPrevia = (id, version) =>
   api.get(`documentos/${id}/contenido/`, { responseType: 'arraybuffer', params: version ? { version } : {} }).then(r => r.data)
 export const eliminarCarpeta = id => api.delete(`carpetas/${id}/`)

@@ -1,14 +1,19 @@
+import re
+from datetime import timedelta
 from pathlib import Path
 
+from django.conf import settings
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from pypdf import PdfReader
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
+from .archivos import reordenar
 from .models import AsignacionDocumento, Carpeta, Cuenta, Destacado, Documento, DocumentoVersion, Parametros, Repaso
 from .serializers import (Asignaciones, CarpetaSerializer, DocumentoEdicion, DocumentoSalida, Lectura, Lote, Marca,
                           VersionSalida, validar, validar_miniatura)
@@ -59,11 +64,13 @@ def guardar(request, reemplazo=None):
     miniatura = validar_miniatura(request.data.get("miniatura")) if len(archivos) == 1 else ""
     limite = Parametros.objects.get_or_create(pk=1)[0].max_mb
     paginas = [paginas_pdf(f, limite) for f in archivos]
+    # Se guarda la versión reordenada, que el visor puede abrir por partes; si un PDF no se deja, queda como llegó.
+    listos = [reordenar(f) or f for f in archivos]
     escritos, resultados = [], []
     try:
         with transaction.atomic():
-            for archivo, cantidad in zip(archivos, paginas):
-                doc = get_object_or_404(Documento, pk=reemplazo) if reemplazo else Documento()
+            for archivo, cantidad, listo in zip(archivos, paginas, listos):
+                doc = get_object_or_404(Documento.objects.select_for_update(), pk=reemplazo) if reemplazo else Documento()
                 if reemplazo:
                     doc.version += 1
                 else:
@@ -74,11 +81,11 @@ def guardar(request, reemplazo=None):
                     raise ValidationError("El título supera los 200 caracteres.")
                 doc.original, doc.paginas = archivo.name, cantidad
                 doc.miniatura = miniatura  # una versión nueva reemplaza la portada (o la deja vacía)
-                doc.archivo.save(archivo.name, archivo, save=False)
+                doc.archivo.save(archivo.name, listo, save=False)
                 escritos.append((doc.archivo.storage, doc.archivo.name))
                 doc.save()
                 DocumentoVersion.objects.create(documento=doc, numero=doc.version, archivo=doc.archivo.name,
-                                                original=archivo.name, paginas=cantidad, tamano=archivo.size)
+                                                original=archivo.name, paginas=cantidad, tamano=listo.size)
                 registrar(request.user, "documento.reemplazar" if reemplazo else "documento.subir",
                           documento=doc.pk, version=doc.version)
                 resultados.append(DocumentoSalida(documentos_qs().get(pk=doc.pk)).data)
@@ -104,13 +111,97 @@ def contar_anotaciones(qs):
     return dict(vigentes(qs).values_list("documento").annotate(n=Count("pk")))
 
 
-def vista_previa(request, pk):
-    """El administrador abre cualquier versión de un documento (sin anotaciones de estudiantes)."""
-    doc = get_object_or_404(Documento, pk=pk)
-    version = get_object_or_404(DocumentoVersion, documento=doc, numero=version_pedida(request, doc))
-    response = FileResponse(version.archivo.open("rb"), content_type="application/pdf")
+RANGO = re.compile(r"^bytes=(\d{1,12})-(\d{0,12})$")
+MAX_PARTE = 4 * 1024 * 1024
+
+
+def rango_pedido(request):
+    """Primer y último byte pedidos con Range, o None si se pide el archivo completo."""
+    pedido = RANGO.match(request.headers.get("Range", ""))
+    if not pedido:
+        return None
+    inicio, fin = int(pedido[1]), int(pedido[2]) if pedido[2] else None
+    return None if fin is not None and fin < inicio else (inicio, fin)
+
+
+def servir_pdf(request, version):
+    """Entrega el PDF completo o, si la petición trae Range, solo esa parte (206)."""
+    rango = rango_pedido(request)
+    if rango is None:
+        response = FileResponse(version.archivo.open("rb"), content_type="application/pdf")
+    else:
+        inicio, fin = rango
+        total = version.archivo.size
+        if inicio >= total:
+            response = HttpResponse(status=416, headers={"Content-Range": f"bytes */{total}"})
+        else:
+            fin = min(total - 1 if fin is None else fin, total - 1, inicio + MAX_PARTE - 1)
+            with version.archivo.open("rb") as archivo:
+                archivo.seek(inicio)
+                parte = archivo.read(fin - inicio + 1)
+            response = HttpResponse(parte, status=206, content_type="application/pdf",
+                                    headers={"Content-Range": f"bytes {inicio}-{fin}/{total}"})
+    response["Accept-Ranges"] = "bytes"
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+def enlace_firmado(version):
+    """Dirección temporal del PDF en Cloudflare R2, o vacía si los PDF están en el disco del servidor."""
+    if not settings.R2_BUCKET:
+        return {"url": None, "segundos": 0}
+    segundos = settings.R2_ENLACE_SEGUNDOS
+    url = version.archivo.storage.url(version.archivo.name, expire=segundos, parameters={
+        "ResponseContentType": "application/pdf", "ResponseCacheControl": "private, no-store"})
+    return {"url": url, "segundos": segundos}
+
+
+def proporciones(version):
+    """Alto dividido por ancho de cada página, tal como la muestra el visor.
+
+    Con esto el visor reserva el espacio de todas las hojas sin recorrer el PDF, que obligaría a descargarlo casi entero.
+    El archivo de una versión nunca cambia, así que el resultado se guarda en memoria."""
+    clave = "proporciones:" + version.archivo.name
+    medidas = cache.get(clave)
+    if medidas is None:
+        medidas = []
+        try:
+            with version.archivo.open("rb") as archivo:
+                for pagina in PdfReader(archivo).pages:
+                    caja = pagina.cropbox
+                    ancho, alto = abs(float(caja.width)), abs(float(caja.height))
+                    if pagina.rotation % 180:
+                        ancho, alto = alto, ancho
+                    medidas.append(round(alto / ancho, 5) if ancho and alto else None)
+        except Exception:   # el visor funciona igual sin las medidas: ajusta cada hoja al dibujarla
+            medidas = []
+        cache.set(clave, medidas, 7 * 24 * 3600)
+    return medidas
+
+
+def sin_portada(doc):
+    """Datos de un documento para el visor. La portada no se usa ahí y es lo que más pesa."""
+    datos = dict(DocumentoSalida(doc).data)
+    datos.pop("miniatura")
+    return {**datos, "directo": bool(settings.R2_BUCKET)}
+
+
+def version_admin(request, pk):
+    doc = get_object_or_404(Documento, pk=pk)
+    return get_object_or_404(DocumentoVersion, documento=doc, numero=version_pedida(request, doc))
+
+
+def vista_previa(request, pk):
+    """El administrador abre cualquier versión de un documento (sin anotaciones de estudiantes)."""
+    return servir_pdf(request, version_admin(request, pk))
+
+
+def vista_previa_medidas(request, pk):
+    return Response({"proporciones": proporciones(version_admin(request, pk))})
+
+
+def vista_previa_enlace(request, pk):
+    return Response(enlace_firmado(version_admin(request, pk)))
 
 
 @transaction.atomic
@@ -122,6 +213,8 @@ def miniatura(request, pk):
 
 
 def documento(request, pk):
+    if request.method == "GET":
+        return Response(sin_portada(get_object_or_404(documentos_qs(), pk=pk)))
     if request.method == "PUT":
         return guardar(request, pk)
     if request.method == "PATCH":
@@ -239,18 +332,57 @@ def version_pedida(request, doc):
     return int(valor)
 
 
-@transaction.atomic
-def contenido(request, pk):
+def ficha(request, pk):
+    """Un documento asignado, para abrirlo en el visor sin pedir la biblioteca completa."""
     cuenta, docs = asignados(request)
     doc = get_object_or_404(docs, pk=pk)
-    numero = version_pedida(request, doc)
-    version = get_object_or_404(DocumentoVersion, documento=doc, numero=numero)
+    return Response({**sin_portada(doc), "asignado_en": AsignacionDocumento.objects.get(cuenta=cuenta, documento=doc).creado_en})
+
+
+def estado(request, pk):
+    """Lo mínimo para que un visor abierto compruebe que el documento sigue asignado y en qué versión está."""
+    _, docs = asignados(request)
+    return Response({"version": get_object_or_404(docs.prefetch_related(None).values_list("version", flat=True), pk=pk)})
+
+
+def version_asignada(request, pk):
+    cuenta, docs = asignados(request)
+    doc = get_object_or_404(docs, pk=pk)
+    return cuenta, doc, get_object_or_404(DocumentoVersion, documento=doc, numero=version_pedida(request, doc))
+
+
+@transaction.atomic
+def registrar_apertura(request, cuenta, doc, numero):
     AsignacionDocumento.objects.filter(cuenta=cuenta, documento=doc).update(abierto_en=timezone.now())
     registrar_dia(cuenta)
-    registrar(request.user, "documento.abrir", documento=pk, version=numero)
-    response = FileResponse(version.archivo.open("rb"), content_type="application/pdf")
-    response["Cache-Control"] = "private, no-store"
-    return response
+    registrar(request.user, "documento.abrir", documento=doc.pk, version=numero)
+
+
+def contenido(request, pk):
+    cuenta, doc, version = version_asignada(request, pk)
+    # El visor pide el PDF por partes: la apertura se anota una vez, con la primera.
+    rango = rango_pedido(request)
+    if rango is None or rango[0] == 0:
+        registrar_apertura(request, cuenta, doc, version.numero)
+    return servir_pdf(request, version)
+
+
+def medidas(request, pk):
+    return Response({"proporciones": proporciones(version_asignada(request, pk)[2])})
+
+
+# Al renovar el enlace durante una lectura no se anota otra apertura, salvo que la última sea antigua.
+LECTURA_LARGA = timedelta(hours=12)
+
+
+def enlace(request, pk):
+    """Enlace temporal del PDF en R2. El permiso se comprueba aquí cada vez que se entrega uno."""
+    cuenta, doc, version = version_asignada(request, pk)
+    reciente = AsignacionDocumento.objects.filter(cuenta=cuenta, documento=doc,
+                                                  abierto_en__gte=timezone.now() - LECTURA_LARGA).exists()
+    if request.query_params.get("renovar") != "1" or not reciente:
+        registrar_apertura(request, cuenta, doc, version.numero)
+    return Response(enlace_firmado(version))
 
 
 def crear_marca(cuenta, doc, datos):

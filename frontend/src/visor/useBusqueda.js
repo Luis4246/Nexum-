@@ -7,13 +7,20 @@ import { coincidencias, textoDePagina } from './geometria'
 export default function useBusqueda(pdf, consulta) {
   const textos = useRef(new Map())
   const [resultado, setResultado] = useState({ consulta: '', paginas: [], total: 0, buscando: false })
-  useEffect(() => { textos.current = new Map() }, [pdf])
+  // Un documento abierto por partes se termina de descargar con la primera búsqueda (partes.js); se muestra el avance.
+  const [avance, setAvance] = useState(null)
+  const completo = useRef(null)
+  useEffect(() => { textos.current = new Map(); completo.current = null; setAvance(null) }, [pdf])
 
   useEffect(() => {
     if (!pdf || consulta.trim().length < 2) { setResultado({ consulta: '', paginas: [], total: 0, buscando: false }); return }
     let activo = true
     setResultado(r => ({ ...r, buscando: true }))
     const t = setTimeout(async () => {
+      if (pdf.completar && !completo.current) {
+        setAvance(0)
+        completo.current = pdf.completar(setAvance).then(() => setAvance(null), () => { completo.current = null; setAvance(null) })
+      }
       const paginas = []
       let total = 0
       for (let n = 1; n <= pdf.numPages && activo; n++) {
@@ -24,6 +31,7 @@ export default function useBusqueda(pdf, consulta) {
         const cantidad = coincidencias(textos.current.get(n), consulta).length
         if (cantidad) { paginas.push({ pagina: n, desde: total, cantidad }); total += cantidad }
       }
+      if (textos.current.size === pdf.numPages) pdf.liberar?.()
       if (activo) setResultado({ consulta, paginas, total, buscando: false })
     }, 250)
     return () => { activo = false; clearTimeout(t) }
@@ -34,5 +42,5 @@ export default function useBusqueda(pdf, consulta) {
     const p = resultado.paginas.find(x => i >= x.desde && i < x.desde + x.cantidad)
     return p ? { pagina: p.pagina, local: i - p.desde } : null
   }
-  return { ...resultado, ubicar }
+  return { ...resultado, avance, ubicar }
 }

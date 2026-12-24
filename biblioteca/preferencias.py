@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
@@ -43,6 +44,8 @@ def preferencias(request):
             errores[clave] = "Valor no válido."
     if errores:
         raise ValidationError(errores)
-    usuario.preferencias = {**(usuario.preferencias or {}), **cambios}
-    usuario.save(update_fields=["preferencias"])
+    with transaction.atomic():   # dos cambios simultáneos no se pisan
+        usuario = type(usuario).objects.select_for_update().get(pk=usuario.pk)
+        usuario.preferencias = {**(usuario.preferencias or {}), **cambios}
+        usuario.save(update_fields=["preferencias"])
     return Response(usuario.preferencias)

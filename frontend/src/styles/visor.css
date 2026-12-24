@@ -1,5 +1,10 @@
 /* C-12 · Visor y editor PDF (página 03 · C07). */
 .nx-visor { min-height: 100vh; background: var(--nx-surface-sunken); touch-action: pan-x pan-y; }
+/* Vista continua: el desplazamiento con el dedo lo hace el visor, sin inercia (Visor.jsx), también desde la cabecera
+   y las barras. El panel lateral y los menús conservan su propio desplazamiento. */
+/* Va en cada elemento: Chrome no lo hereda dentro de la columna de hojas, que se desplaza de lado. */
+.nx-visor:not(.nx-visor--hojas), .nx-visor:not(.nx-visor--hojas) * { touch-action: none; }
+.nx-visor:not(.nx-visor--hojas) :is(.nx-lateral, .nx-lateral *, [role="menu"], [role="menu"] *, [role="dialog"], [role="dialog"] *) { touch-action: pan-x pan-y; }
 /* Dentro del visor el pellizco amplía el documento (Visor.jsx), no la página del navegador. Mientras dura el gesto
    solo se estiran las imágenes de las hojas; el texto seleccionable, los enlaces y las coincidencias vuelven al soltar. */
 /* Durante el gesto lo estirado no se sale de su columna (no tapa el panel lateral). */
@@ -256,3 +261,8 @@
 
 /* Dirección de un enlace a una página web, en la ventana que pide confirmar antes de abrirlo. */
 .nx-enlace-web { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--nx-surface-sunken); overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 13px; }
+
+/* Hoja que todavía no llega: el PDF se pide por partes. El aviso aparece solo si tarda. */
+.nx-lienzos:empty::after { content: 'Cargando página…'; position: absolute; inset: 0; display: grid; place-items: center; color: #6b6560;
+  font: 500 14px/1.4 'Inter', sans-serif; opacity: 0; animation: nx-hoja-espera .2s .5s forwards; pointer-events: none; }
+@keyframes nx-hoja-espera { to { opacity: 1; } }

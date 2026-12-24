@@ -1,17 +1,27 @@
+import contextlib
 import io
+import os
 import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
 from uuid import uuid4
 from datetime import timedelta
 from pathlib import Path
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.core.management import CommandError, call_command
+from django.core.signals import request_finished
+from django.db import close_old_connections, connection, connections
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from pypdf import PdfWriter
 from rest_framework.test import APIClient, APITestCase
 
+from biblioteca.archivos import ya_ordenado
 from biblioteca.models import (Repaso, AccesoDispositivo, Arrendatario, Cuenta, Destacado, DiaEstudio, Documento,
                                DocumentoVersion, EventoAuditoria, Parametros, Renta, Usuario)
 
@@ -23,6 +33,18 @@ def pdf_bytes(paginas=1):
     stream = io.BytesIO()
     pdf.write(stream)
     return stream.getvalue()
+
+
+def cerrar(respuesta):
+    """Cierra un PDF entregado por la API sin cerrar la conexión de la prueba.
+
+    Al cerrar una respuesta, Django también cierra las conexiones a la base que ya no sirven. Dentro de una prueba eso
+    corta la conexión compartida: en SQLite en memoria no se nota, en PostgreSQL falla todo lo que sigue."""
+    request_finished.disconnect(close_old_connections)
+    try:
+        respuesta.close()
+    finally:
+        request_finished.connect(close_old_connections)
 
 
 class FlujoLocal(APITestCase):
@@ -178,7 +200,7 @@ class FlujoLocal(APITestCase):
         try:
             self.assertEqual(contenido.status_code, 200)
         finally:
-            contenido.close()
+            cerrar(contenido)
         self.assertEqual(self.lector.get(f"/api/biblioteca/{doc['id']}/contenido/?version=9").status_code, 404)
         url = "/api/" + self.url + str(marca["id"]) + "/"
         self.assertEqual(self.lector.patch(url, {"color":"#123456"}, format="json").status_code, 400)
@@ -329,7 +351,7 @@ class FlujoLocal(APITestCase):
             self.assertEqual(respuesta.status_code, status, getattr(respuesta, "data", respuesta))
             return getattr(respuesta, "data", None)
         finally:
-            respuesta.close()  # en Windows un PDF abierto no se puede borrar al terminar la prueba
+            cerrar(respuesta)  # en Windows un PDF abierto no se puede borrar al terminar la prueba
 
     def entrar(self, client, dispositivo, status=200):
         datos = {"username":self.cuenta["codigo"], "password":self.cuenta["clave"], "dispositivo_nombre":"Prueba"}
@@ -573,7 +595,7 @@ class FlujoLocal(APITestCase):
         self.pedir(self.client, "put", f"documentos/{doc['id']}/miniatura/", {"imagen":""}, status=204)
         previa = self.client.get(f"/api/documentos/{doc['id']}/contenido/")
         self.assertEqual((previa.status_code, previa["Cache-Control"]), (200, "private, no-store"))
-        previa.close()
+        cerrar(previa)
         self.pedir(self.lector, "get", f"documentos/{doc['id']}/contenido/", status=403)
         carpeta = self.post(self.client, "carpetas/", {"nombre":"Biología", "color":"azul"})
         self.post(self.client, "carpetas/", {"nombre":"Otra", "color":"fucsia"}, status=400)
@@ -587,6 +609,101 @@ class FlujoLocal(APITestCase):
         actividad = self.pedir(self.client, "get", f"cuentas/{self.cuenta['id']}/actividad/")
         self.assertEqual(actividad["documentos"][doc["id"]]["anotaciones"], 1)
         self.assertIn("cuenta.autorizar", {e["accion"] for e in actividad["eventos"]})
+
+    # ---------- PDF por partes, consulta mínima del visor y mantenimiento ----------
+
+    def partes(self, doc, rango, cliente=None, consulta=""):
+        return (cliente or self.lector).get(f"/api/biblioteca/{doc['id']}/contenido/{consulta}", HTTP_RANGE=rango)
+
+    def aperturas(self):
+        return EventoAuditoria.objects.filter(accion="documento.abrir").count()
+
+    def test_partes_iguales_al_archivo_y_una_sola_apertura(self):
+        self.habilitar()
+        doc = self.subir()
+        original = Path(Documento.objects.get().archivo.path).read_bytes()
+        total, armado, inicio = len(original), b"", 0
+        while inicio < total:
+            r = self.partes(doc, f"bytes={inicio}-{inicio + 99}")
+            fin = min(inicio + 99, total - 1)
+            self.assertEqual((r.status_code, r["Content-Range"], r["Cache-Control"]),
+                             (206, f"bytes {inicio}-{fin}/{total}", "private, no-store"))
+            armado += r.content
+            inicio += 100
+        self.assertEqual(armado, original)
+        self.assertEqual(self.aperturas(), 1)
+        r = self.partes(doc, f"bytes={total}-")
+        self.assertEqual((r.status_code, r["Content-Range"]), (416, f"bytes */{total}"))
+        # Un rango mal escrito se ignora: se entrega el archivo completo, como antes.
+        r = self.partes(doc, "bytes=9-3")
+        self.assertEqual((r.status_code, b"".join(r.streaming_content)), (200, original))
+
+    def test_las_partes_exigen_los_mismos_permisos(self):
+        self.habilitar()
+        doc = self.subir()
+        self.assertEqual(self.partes(doc, "bytes=100-199").status_code, 206)
+        self.assertEqual(self.partes(doc, "bytes=100-199", APIClient()).status_code, 401)
+        self.assertEqual(self.partes(doc, "bytes=100-199", consulta="?version=9").status_code, 404)
+        self.client.delete("/api/asignaciones/", {"cuentas":[self.cuenta["id"]], "documentos":[doc["id"]]}, format="json")
+        self.assertEqual(self.partes(doc, "bytes=100-199").status_code, 404)
+
+    def test_ficha_y_estado(self):
+        self.habilitar()
+        doc = self.subir()
+        ficha = self.pedir(self.lector, "get", f"biblioteca/{doc['id']}/")
+        self.assertEqual((ficha["titulo"], ficha["version"], ficha["directo"], len(ficha["versiones"])), ("Guía", 1, False, 1))
+        self.assertIn("asignado_en", ficha)
+        self.assertNotIn("miniatura", ficha)
+        self.assertEqual(self.pedir(self.lector, "get", f"biblioteca/{doc['id']}/estado/"), {"version": 1})
+        self.assertEqual(self.pedir(self.client, "get", f"documentos/{doc['id']}/")["version"], 1)
+        self.pedir(self.lector, "get", f"documentos/{doc['id']}/", status=403)
+        self.client.delete("/api/asignaciones/", {"cuentas":[self.cuenta["id"]], "documentos":[doc["id"]]}, format="json")
+        for ruta in ("", "estado/", "medidas/", "enlace/"):
+            self.pedir(self.lector, "get", f"biblioteca/{doc['id']}/{ruta}", status=404)
+
+    def test_medidas_de_las_paginas(self):
+        self.habilitar()
+        pdf = PdfWriter()
+        pdf.add_blank_page(200, 300)
+        pdf.add_blank_page(400, 200)
+        pdf.add_blank_page(200, 300).rotate(90)
+        archivo = io.BytesIO()
+        pdf.write(archivo)
+        doc = self.client.post("/api/documentos/", {"archivos":SimpleUploadedFile("m.pdf", archivo.getvalue())}, format="multipart").data[0]
+        self.post(self.client, "asignaciones/", {"cuentas":[self.cuenta["id"]], "documentos":[doc["id"]]}, 204)
+        for cliente, base in ((self.lector, "biblioteca"), (self.client, "documentos")):
+            self.assertEqual(self.pedir(cliente, "get", f"{base}/{doc['id']}/medidas/")["proporciones"], [1.5, 0.5, 0.66667])
+
+    def test_ordenar_pdf(self):
+        self.habilitar()
+        doc = self.subir()
+        version = DocumentoVersion.objects.get()
+        with version.archivo.open("rb") as archivo:   # lo nuevo ya se guarda ordenado
+            self.assertTrue(ya_ordenado(archivo))
+        self.assertEqual(version.tamano, version.archivo.size)
+        # Un PDF subido antes de este cambio.
+        antiguo = self.root / "antiguo.pdf"
+        antiguo.write_bytes(pdf_bytes(2))
+        DocumentoVersion.objects.update(archivo="antiguo.pdf")
+        Documento.objects.update(archivo="antiguo.pdf")
+        call_command("ordenar_pdf", stdout=io.StringIO())
+        version.refresh_from_db()
+        self.assertNotEqual(version.archivo.name, "antiguo.pdf")
+        self.assertEqual(Documento.objects.get().archivo.name, version.archivo.name)
+        self.assertTrue(antiguo.exists())
+        with version.archivo.open("rb") as archivo:
+            self.assertTrue(ya_ordenado(archivo))
+        self.assertEqual(self.partes(doc, "bytes=0-4").content, b"%PDF-")
+        salida = io.StringIO()
+        call_command("ordenar_pdf", stdout=salida)
+        self.assertIn("0 reordenados, 1 ya estaban", salida.getvalue())
+
+    def test_modo_mantenimiento(self):
+        with override_settings(MODO_MANTENIMIENTO=True):
+            r = self.client.get("/api/documentos/")
+            self.assertEqual((r.status_code, "mejora" in r.json()["detail"]), (503, True))
+        self.assertEqual(self.client.get("/api/documentos/").status_code, 200)
+
 
 class MigracionDeDatos(TransactionTestCase):
     """Comprueba que 0005 convierte rentas en estados y une las anotaciones a la cuenta sin borrar nada."""
@@ -630,3 +747,97 @@ class MigracionDeDatos(TransactionTestCase):
         self.assertEqual((marca.cuenta_id, marca.tipo, marca.renta_id), (vigente.pk, "resaltado", renta.pk))
         self.assertEqual(V2.objects.get().numero, 1)
         self.assertEqual(R2.objects.count(), 2)
+
+
+class IngresosSimultaneos(TransactionTestCase):
+    """Con la base atendiendo varias escrituras a la vez, el ingreso conserva sus dos protecciones."""
+
+    def setUp(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Se prueba en PostgreSQL: la base SQLite de pruebas vive en memoria y no admite varios hilos.")
+        usuario = Usuario.objects.create_user("lector", password="Clave-larga-77")
+        cuenta = Cuenta(usuario=usuario)
+        cuenta.cambiar_estado(Cuenta.HABILITADA)
+        cuenta.save()
+        Parametros.objects.get_or_create(pk=1)
+
+    def a_la_vez(self, cantidad, clave):
+        salida, partida = [None] * cantidad, threading.Barrier(cantidad)
+
+        def ingresar(i):
+            try:
+                partida.wait()
+                salida[i] = APIClient().post("/api/auth/login/", {"username":"lector", "password":clave,
+                                                                  "dispositivo":f"navegador-{i}-abc"}, format="json")
+            finally:
+                connections.close_all()
+        hilos = [threading.Thread(target=ingresar, args=(i,)) for i in range(cantidad)]
+        for h in hilos: h.start()
+        for h in hilos: h.join()
+        return salida
+
+    def test_una_sesion_a_la_vez(self):
+        for _ in range(5):
+            abiertas = 0
+            for r in self.a_la_vez(2, "Clave-larga-77"):
+                self.assertEqual(r.status_code, 200, r.data)
+                c = APIClient()
+                c.credentials(HTTP_AUTHORIZATION="Bearer " + r.data["access"])
+                abiertas += c.get("/api/biblioteca/").status_code == 200
+            self.assertEqual(abiertas, 1)
+
+    def test_limite_de_intentos(self):
+        codigos = [r.status_code for r in self.a_la_vez(12, "incorrecta")]
+        self.assertEqual((codigos.count(401), codigos.count(429)), (5, 7))
+        self.assertIsNotNone(Usuario.objects.get().bloqueo)
+
+
+class TraspasoDesdeSqlite(TransactionTestCase):
+    """El comando copia un archivo SQLite a PostgreSQL sin alterar datos, y no escribe nada si algo no calza."""
+
+    def setUp(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("El destino del traspaso es PostgreSQL.")
+        # Django impide que una prueba consulte bases no declaradas; el comando agrega esta mientras trabaja.
+        type(self).databases = {"default", "origen_sqlite"}
+        self.carpeta = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.carpeta)
+        self.archivo = self.carpeta / "origen.sqlite3"
+        entorno = {**os.environ, "DATABASE_URL":"", "NEXUM_DATA_DIR":str(self.carpeta), "DJANGO_SETTINGS_MODULE":"config.settings"}
+        guion = ("import django; from django.conf import settings; "
+                 f"settings.DATABASES['default']['NAME'] = r'{self.archivo}'; django.setup(); "
+                 "from django.core.management import call_command as c; c('migrate', verbosity=0); "
+                 "from biblioteca.models import *; import datetime as d; "
+                 "u = Usuario.objects.create_user('ñandú', password='Clave-larga-77', preferencias={'tema':'oscuro'}); "
+                 "q = Cuenta.objects.create(usuario=u, nombre='José'); "
+                 "x = Documento.objects.create(titulo='Guía', archivo='a.pdf', original='a.pdf', paginas=2); "
+                 "Destacado.objects.create(cuenta=q, documento=x, pagina=1, color='#ffffff', rectangulos=[[0.1, 0.25, 1e-05, 1]]); "
+                 "Documento.objects.update(creado_en=d.datetime(2026, 1, 2, 3, 4, 5, 678901, tzinfo=d.UTC))")
+        subprocess.run([sys.executable, "-c", guion], check=True, env=entorno, cwd=Path(__file__).resolve().parent.parent)
+
+    def sqlite(self, sql):
+        with contextlib.closing(sqlite3.connect(self.archivo)) as c, c:
+            c.execute(sql)
+
+    def test_copia_fiel(self):
+        antes = self.archivo.read_bytes()
+        call_command("traspasar_sqlite", str(self.archivo), stdout=io.StringIO())
+        self.assertEqual(self.archivo.read_bytes(), antes)
+        self.assertTrue(Usuario.objects.get(username="ñandú").check_password("Clave-larga-77"))
+        self.assertEqual(Documento.objects.get().creado_en.isoformat(), "2026-01-02T03:04:05.678901+00:00")
+        self.assertEqual(Destacado.objects.get().rectangulos, [[0.1, 0.25, 1e-05, 1]])
+        nuevo = Usuario.objects.create_user("siguiente")   # el contador de id quedó después del último
+        self.assertGreater(nuevo.pk, Usuario.objects.get(username="ñandú").pk)
+        with self.assertRaisesMessage(CommandError, "ya tiene datos"):
+            call_command("traspasar_sqlite", str(self.archivo), stdout=io.StringIO())
+
+    def test_dato_que_no_cabe(self):
+        self.sqlite("UPDATE biblioteca_documento SET titulo = printf('%.*c', 201, 'x')")
+        with self.assertRaisesMessage(CommandError, "«titulo» tiene 201 caracteres"):
+            call_command("traspasar_sqlite", str(self.archivo), stdout=io.StringIO())
+        self.assertFalse(Usuario.objects.exists())
+
+    def test_migraciones_distintas(self):
+        self.sqlite("DELETE FROM django_migrations WHERE name = '0008_usuario_preferencias'")
+        with self.assertRaisesMessage(CommandError, "biblioteca.0008_usuario_preferencias"):
+            call_command("traspasar_sqlite", str(self.archivo), stdout=io.StringIO())

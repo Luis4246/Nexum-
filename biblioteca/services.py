@@ -18,8 +18,9 @@ def registrar(usuario, accion, **detalle):
 
 
 def invalidar(usuario):
-    usuario.version += 1
-    usuario.save(update_fields=["version"])
+    # La suma la hace la base, para que dos cierres de sesión simultáneos no dejen el mismo número.
+    type(usuario).objects.filter(pk=usuario.pk).update(version=F("version") + 1)
+    usuario.refresh_from_db(fields=["version"])
     for token in OutstandingToken.objects.filter(user=usuario, blacklistedtoken__isnull=True):
         BlacklistedToken.objects.get_or_create(token=token)
 
@@ -33,7 +34,7 @@ def clave_nueva(usuario, clave=None):
     usuario.set_password(clave)
     usuario.fallos = 0
     usuario.bloqueo = None
-    usuario.save()
+    usuario.save(update_fields=["password", "fallos", "bloqueo"])
     invalidar(usuario)
     return clave
 
